@@ -14,29 +14,37 @@ import {Renderer} from './renderer.js'
 import {Drive,TICK} from './drive.js'
 import {shell} from './shell.js'
 import {lineup,colours,paint} from './motor.js'
+import {defaultVehicle,isBike,shelf} from './stable.js'
+import {dropOf,lookOf,modsFor,tune} from './workshop.js'
 import {clamp,tunnelShade,sections} from './route.js'
 import {Input} from './input.js'
 import {HUD} from './hud.js'
 import {Menu} from './menu.js'
 import {Duo} from './duo.js'
+import {raceField,raceLevels} from './race.js'
+import {savedKeys} from './keys.js'
+import {backButton} from './back.js'
+import {chooseMap,currentMap,maps} from './maps.js'
+import {turned,watchTurn} from './turn.js'
 import {AudioDirector,tracks} from './audio.js'
 
 const params=new URLSearchParams(location.search)
 const staging=params.get('test')==='1'
 const canvas=document.getElementById('world')
 const loader=document.getElementById('load')
-const saveKey='runo-drive-meghpahar-1'
+const saveKey='rafsan-rider-1',formerKey='runo-drive-meghpahar-1'
 function settings(){
   const p={
-    sky:0,weather:0,layout:0,difficulty:0,camera:0,car:0,assist:0,gearbox:0,quality:0,dynamic:true,frameLimit:0,traffic:true,hands:true,imperial:true,vibration:false,cinematic:!matchMedia('(prefers-reduced-motion: reduce)').matches,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,
-    steering:0,reach:1,controlSize:1,contrast:1,leftPedals:false,
-    muted:false,track:0,rival:0,sfx:.8,music:.38,fps:false,best:0,paints:lineup.map(c=>c.tint),designs:lineup.map(()=>designFor())
+    sky:0,weather:0,layout:0,difficulty:0,camera:0,car:defaultVehicle,assist:0,gearbox:0,quality:0,dynamic:true,frameLimit:0,traffic:true,hands:true,imperial:false,vibration:false,cinematic:!matchMedia('(prefers-reduced-motion: reduce)').matches,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,
+    steering:0,sensitivity:1,autogas:false,reach:1,controlSize:1,contrast:1,leftPedals:false,keys:{},medals:raceLevels.map(()=>0),
+    muted:false,track:0,rival:0,sfx:.8,music:.38,fps:false,best:0,paints:lineup.map(c=>c.tint),designs:lineup.map(()=>designFor()),
+    mods:lineup.map(()=>modsFor())
   }
   if(staging)return p
   let data
-  try{data=JSON.parse(localStorage.getItem(saveKey))}catch{}
+  try{data=JSON.parse(localStorage.getItem(saveKey)||localStorage.getItem(formerKey))}catch{}
   if(!data)return p
-  const caps={steering:1,reach:2,controlSize:2,contrast:2,layout:1,difficulty:1,sky:2,weather:3,car:lineup.length-1,assist:1,gearbox:1,camera:4,quality:profiles.length-1,frameLimit:2,rival:2,track:tracks.length-1}
+  const caps={steering:2,sensitivity:2,reach:2,controlSize:2,contrast:2,layout:1,difficulty:raceLevels.length-1,sky:2,weather:3,car:lineup.length-1,assist:1,gearbox:1,camera:4,quality:profiles.length-1,frameLimit:2,rival:2,track:tracks.length-1}
   for(const key in p){
     const value=data[key]
     if(typeof value==='boolean'&&typeof p[key]==='boolean')p[key]=value
@@ -47,6 +55,10 @@ function settings(){
   }
   p.paints=p.paints.map((col,i)=>normalizedPaint(colours,col,data.paints?.[i]))
   p.designs=lineup.map((_,i)=>designFor(data.designs?.[i]))
+  p.mods=lineup.map((_,i)=>modsFor(data.mods?.[i]))
+  p.car=shelf(p.car)
+  p.keys=savedKeys(data.keys)
+  p.medals=p.medals.map((v,i)=>[1,2,3].includes(data.medals?.[i])?data.medals[i]:v)
   return p
 }
 function fatal(e){
@@ -88,13 +100,15 @@ export class RunoDrive {
     const report=loaderProgress(loader,document.getElementById('loadMessage'),!!window.__stradaFiles)
     report(0,'Opening the route')
     const game=this.game=new Renderer(canvas,v=>report(.54*v,v<.49?'Loading the landscape':'Preparing the road'))
-    await Promise.all([game.prepare(this.prefs.quality,()=>{game.force=true;this.invalidate()}),this.trial.prepare(this.prefs.best,staging)])
+    const id=this.prefs.car,mods=this.prefs.mods[id]
+    await Promise.all([game.prepare(this.prefs.quality,()=>{game.force=true;this.invalidate()},
+      {id,tint:this.prefs.paints[id],look:lookOf(id,mods),style:mods.wheels}),this.trial.prepare(this.prefs.best,staging)])
     this.hud.chart.attach(game)
     this.workTimer=new WorkTimer(game.r.getContext())
     const sample=this.audio.surfaceMaps(game.rig.u,game.r,game.funivia?.run)
       .then(()=>{this.state.sampleWater=game.trails.sample=this.audio.sonic.water})
-    if(this.prefs.car)await this.select(this.prefs.car)
-    else this.applyDesign()
+    this.state.select(id)
+    this.applyDesign()
     this.applyPrefs()
     this.state.reset()
     this.journey.begin(this.state)
@@ -113,6 +127,9 @@ export class RunoDrive {
     }
     this.ready=true
     this.duo.ready()
+    // The menu opens over the live road. W, the pedal or Drive starts at once.
+    if(!staging&&!this.menu.page)this.menu.show('pause')
+    if(!staging)backButton(this)
     if(staging||import.meta.env.DEV||params.has('diagnostics')){
       Object.assign(window,{game,state:this.state,app:this,ready:true})
       if(staging)this.installStudio()
@@ -167,6 +184,30 @@ export class RunoDrive {
     }
     window.show()
   }
+  // One step back: from a page to the one before it, from the road to the
+  // menu. False means the player really wants to leave the game.
+  goBack(){
+    const m=this.menu,now=performance.now()
+    if(!this.ready)return false
+    if(!m.page)this.action('pause')
+    else if(m.page!=='pause'||m.history.length)m.act('back')
+    else if(now-(this.leaving??-1e4)<2600)return false
+    else{this.leaving=now;m.note('বের হতে আরেকবার ব্যাক চাপো')}
+    return true
+  }
+  // Fetch the other drivers' cars, then line up.
+  async race(){
+    const field=raceField(this.prefs.difficulty,isBike(this.state.carId))
+    await this.game.fleet?.([...new Set(field.map(v=>v.carId))])
+    this.restart(0,'race')
+  }
+  travel(id){
+    const map=maps.find(m=>m.id===id)
+    if(!map||map===currentMap)return this.menu.build()
+    this.journey.checkpoint(this.state,true)
+    chooseMap(id)
+    location.reload()
+  }
   save(){
     if(!staging)try{localStorage.setItem(saveKey,JSON.stringify(this.prefs))}catch{}
   }
@@ -194,15 +235,29 @@ export class RunoDrive {
   }
   async select(id){
     if(id===this.state.carId||(this.state.competing||this.state.racing)&&this.state.started)return
-    await this.game.changeCar(id,this.prefs.paints[id])
+    await this.dress(id)
     this.state.select(id)
     this.prefs.car=id
     this.applyDesign()
     this.save()
     this.invalidate()
   }
+  // Put the chosen bodywork and wheels on a car. The driving figures follow
+  // in applyDesign, once the shell is on the road.
+  dress(id){
+    const mods=this.prefs.mods[id]
+    return this.game.changeCar(id,this.prefs.paints[id],lookOf(id,mods),mods.wheels)
+  }
+  async refit(){
+    await this.dress(this.state.carId)
+    this.applyDesign()
+    this.save()
+    this.invalidate()
+  }
   applyDesign(){
-    const id=this.state.carId
+    const id=this.state.carId,mods=this.prefs.mods[id]
+    this.state.tuned=tune(id,mods)
+    for(const car of [this.game.car,this.game.reflector])if(car)car.drop=dropOf(mods)
     this.game.car.setPaint(this.prefs.paints[id])
     this.state.railPaint=paint(this.prefs.paints[id]).toArray()
     this.game.car.setDesign(this.prefs.designs[id])
@@ -267,7 +322,7 @@ export class RunoDrive {
     const orbit=this.menu.orbit
     const button=this.menu.root.querySelector('[data-action="download"]')
     const label=button?.innerHTML
-    const name=sections[Math.min(5,s.sector)].name
+    const name=sections[Math.min(sections.length-1,s.sector)].name
     const pixels=matchMedia('(pointer:coarse)').matches?2073600:3686400
     this.saving=true
     if(button){button.disabled=true;button.textContent='Exposing…'}
@@ -284,7 +339,7 @@ export class RunoDrive {
       if(!blob)throw new Error('Empty image')
       const a=document.createElement('a')
       a.href=URL.createObjectURL(blob)
-      a.download='RUNO Drive - '+name+' - '+Date.now()+'.png'
+      a.download='Rafsan Rider - '+name+' - '+Date.now()+'.png'
       a.click()
       setTimeout(()=>URL.revokeObjectURL(a.href),3000)
     }catch(error){
@@ -300,9 +355,9 @@ export class RunoDrive {
   action(name){
     if(!this.ready||this.menu.page)return
     const s=this.state,p=this.prefs
-    if(name==='pause'||name==='photo'){
+    if(name==='pause'||name==='photo'||name==='menu'){
       this.audio.cue('confirm')
-      this.menu.show(name)
+      this.menu.show(name==='menu'?'pause':name)
     }
     if(name==='sound'){
       p.muted=!p.muted
@@ -363,6 +418,11 @@ export class RunoDrive {
       if(s.pair){this.menu.show('duoFinish');return}
       if(s.racing&&s.valid&&(!this.prefs.best||s.timing<this.prefs.best)){
         this.record=true;this.prefs.best=s.timing;this.save()
+      }
+      if(s.competing&&s.race.place<=3){
+        const m=this.prefs.medals,i=s.race.difficulty
+        m[i]=m[i]?Math.min(m[i],s.race.place):s.race.place
+        this.save()
       }
       this.journey.finish(s)
       this.sectors.finish(s,this.trial,this.prefs.rival)
@@ -459,6 +519,7 @@ export class RunoDrive {
 }
 
 async function start(){
+  if(!staging)watchTurn(()=>dispatchEvent(new Event('resize')))
   const release=showPlates(loader)
   try{const app=new RunoDrive();if(!staging)shell(app);await app.prepare()}finally{release()}
 }

@@ -144,7 +144,7 @@ function bind(owner,indices){
 }
 
 function geometry(data,owner,indices){
-  const rule=ranges[data.id],index=owner.index,position=owner.attributes.position
+  const rule=data.variant<3?ranges[data.id]:undefined,index=owner.index,position=owner.attributes.position
   if(!rule||position.count!==rule.vertices||index?.count!==3*rule.triangles)return
   let state=cache.get(owner)
   if(!state){

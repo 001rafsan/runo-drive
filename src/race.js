@@ -3,16 +3,23 @@ import {damp,resetChassis,setRatio,stepChassis,suspension} from './chassis.js'
 import {barrierContact,vehicleContact} from './contact.js'
 import {lineup,paint} from './motor.js'
 import {LENGTH,clamp,curve,smooth} from './route.js'
+import {isBike} from './stable.js'
 
 const {abs,cos,sin,max,min,sign,sqrt}=Math
-export const difficultyNames=['Club','Pro']
-export const raceGrid=[
-  {name:'G. Serra',carId:1,tint:1},
-  {name:'L. Riva',carId:0,tint:4},
-  {name:'N. Bellini',carId:2,tint:3},
-  {name:'M. Gallo',carId:1,tint:2},
-  {name:'A. Costa',carId:0,tint:6}
+// Four levels. Skill 0 and 1 are the measured club and professional paces
+// that the drivers below were tuned to; the others lie between and beyond.
+export const raceLevels=[
+  {name:'Easy',skill:0,cars:[11,10,11,1,10],bikes:[13,15,13,14,15]},
+  {name:'Medium',skill:.52,cars:[1,10,6,11,1],bikes:[15,14,13,15,14]},
+  {name:'High',skill:1,cars:[6,9,1,6,9],bikes:[14,12,15,14,12]},
+  {name:'Pro',skill:1.42,cars:[8,9,7,6,8],bikes:[12,14,12,15,14]}
 ]
+export const difficultyNames=raceLevels.map(v=>v.name)
+const names=['Arko','Nila','Shuvo','Mitu','Riyad'],tints=[1,4,3,2,6]
+export function raceField(level=0,bike=false){
+  const {cars,bikes}=raceLevels[level]??raceLevels[0]
+  return names.map((name,i)=>({name,carId:(bike?bikes:cars)[i],tint:tints[i]}))
+}
 
 // Reaction time in s, throttle limit, cornering and braking acceleration
 // in m/s², terminal speed in m/s. Pace depends only on the driver, road,
@@ -38,9 +45,8 @@ function weather(s,t){
 // Use the same engine, tyres, gearbox, brakes, active aero and suspension
 // as Drive. The speed alias exposes the ordinary traffic collision API.
 class Opponent {
-  constructor(s,i,level){
+  constructor(s,i,level,entry){
     const driver=this.driver=drivers[i]
-    const entry=raceGrid[i]
     this.name=entry.name
     this.grid=i+1
     this.variant=this.id=this.carId=entry.carId
@@ -51,6 +57,8 @@ class Opponent {
     this.l=this.targetLane=this.lane=this.side*1.67
     this.d=this.before=(2-(i>>1))*17.5
     this.time=this.delay=this.travel=this.commit=0
+    // Seconds held at a standstill, and how long to back away from it.
+    this.held=this.backing=0
     this.repairs=0
     // At most one pending independent collision per entrant. Cars outside
     // the camera need no render-time allocation or particle simulation.
@@ -64,8 +72,10 @@ class Opponent {
     this.assist='tour'
     this.autopilot=true
     this.manual=false
-    this.reaction=driver.reaction*(level ? .52:.71)
-    this.power=min(1,driver.power+.217*level)
+    this.reaction=driver.reaction*max(.44,.71-.19*level)
+    // Modest engines are worked harder to hold the same pace.
+    const effort=max(1,sqrt(343*this.car.weight/(1000*this.car.power)))
+    this.power=min(1,(driver.power+.217*level)*effort)
     this.desired=driver.top+12.6*level
     this.targetSpeed=0
     this.input={throttle:0,turn:0,brake:0,hand:0}
@@ -84,18 +94,19 @@ function entry(name,grid,carId,tint,d,car){
 }
 
 export function resetRace(s){
-  const level=s.difficulty===1?1:0
+  const level=raceLevels[s.difficulty]?s.difficulty:0,{skill}=raceLevels[level]
+  const field=raceField(level,isBike(s.carId))
   const order=[]
   s.traffic=[]
   s.l=1.67
-  for(let i=0;i<raceGrid.length;i++){
-    const t=new Opponent(s,i,level)
+  for(let i=0;i<field.length;i++){
+    const t=new Opponent(s,i,skill,field[i])
     s.traffic.push(t)
     order.push(entry(t.name,t.grid,t.id,t.tint,t.d,t))
   }
   const player=entry('You',6,s.carId,null,s.d,null)
   order.push(player)
-  s.race={order,player,difficulty:level,total:order.length,place:order.length,
+  s.race={order,player,difficulty:level,skill,total:order.length,place:order.length,
     gap:order[0].d-s.d,ahead:0,behind:null,leaderGapTime:null,elapsed:0,nextPlan:0}
 }
 
@@ -140,7 +151,7 @@ function openSide(s,t,side,gap,leader){
 
 function plan(s,t){
   const race=s.race,u=max(0,t.speed)
-  const free=pace(t,race.difficulty)
+  const free=pace(t,race.skill)
   let target=free,side=t.side,leader=null,gap=Infinity,close=false
   for(const row of race.order){
     const b=row.car||s
@@ -252,6 +263,15 @@ function navigate(t,dt){
   const throttle=t.power+(1-t.power)*(1-smooth(42,104,t.d))
   input.throttle=waiting?0:clamp(.19+deficit*.364,0,throttle)
   input.brake=waiting?(u>.1 ? .44:.25):want<.4&&u<1 ? .36:clamp(-deficit*.173,0,.91)
+  // Boxed in behind a stopped car with no room to turn: reverse a few
+  // metres, then try the other side again.
+  t.held=!waiting&&t.d>8&&want<.4&&abs(u)<.12?t.held+dt:0
+  if(t.held>1.1+.4*t.grid)t.backing=1.9
+  if(t.backing>0){
+    t.backing-=dt
+    if(waiting)t.backing=0
+    else{input.throttle=0;input.brake=.62;input.turn=0}
+  }
   stepChassis(t,input,dt)
   t.travel+=t.vel*dt
 }

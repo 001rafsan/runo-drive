@@ -10,11 +10,13 @@ const ahead=984,behind=660
 const MIN_LANE=1.866
 
 function createCar(rng,d,dir){
-  const id=Math.floor(rng()*3)
+  const base=Math.floor(rng()*3)
   const speed=15.71+rng()*7.45
-  const variant=variantAt(id,d,dir)
+  const variant=variantAt(base,d,dir)
+  // Our own cars bring their own hull, the local shells borrow one.
+  const id=variant>2&&variant<6?base:variant
   return {
-    id,variant,d,sign:dir,l:dir*(1.93+rng()*.164),speed,tint:localTint(id,variant,Math.floor(rng()*8)),
+    id,variant,d,sign:dir,l:dir*(1.93+rng()*.164),speed,tint:localTint(base,variant,Math.floor(rng()*8)),
     desired:speed,travel:0,brake:0,coast:0,phase:rng()*6.28,delay:0,passed:false,active:true,
     wrecked:false,sideVel:0,yaw:0,rot:dir*speed*curve(d),steer:0,roll:0,pitch:0,
     engineDamage:0,tyreDamage:[0,0,0,0],

@@ -1,23 +1,21 @@
 import {clamp} from './route.js'
 import {TouchDeck} from './touch.js'
 import {Feedback} from './feedback.js'
+import {keyMap} from './keys.js'
+import {Tilt} from './tilt.js'
 
-const commands={
-  Escape:'pause',KeyP:'photo',KeyH:'hud',KeyC:'camera',KeyV:'pilot',
-  KeyM:'sound',KeyN:'next',KeyF:'full',KeyR:'recover',KeyX:'upshift',KeyZ:'downshift'
-}
-const directions={
-  ArrowLeft:'left',ArrowRight:'right',ArrowUp:'throttle',ArrowDown:'brake',
-  KeyW:'throttle',KeyS:'brake',KeyA:'left',KeyD:'right',Space:'hand',
-  KeyQ:'lookLeft',KeyE:'lookRight',KeyB:'back'
-}
-const menuKeys=new Set(['KeyG','Enter','Equal','Minus','NumpadAdd','NumpadSubtract'])
+const menuKeys=new Set(['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','KeyC','KeyF','KeyG','KeyP','ArrowUp','ArrowDown','ArrowLeft','ArrowRight',
+  'Space','Enter','Escape','Backspace','Equal','Minus','NumpadAdd','NumpadSubtract'])
+// Controller buttons: the code used by the menus and the command on the road.
 const padButtons=['Space','Escape','KeyR','KeyC',null,null,null,null,'KeyP','Escape','KeyV',null,'ArrowUp','ArrowDown','ArrowLeft','ArrowRight']
+const padCommands={Escape:'pause',KeyR:'recover',KeyC:'camera',KeyP:'photo',KeyV:'pilot',KeyZ:'downshift',KeyX:'upshift'}
 const deadZone=x=>Math.sign(x)*clamp((Math.abs(x)-.098)/.902,0,1)
 export class Input {
   constructor(app){
     this.app=app
     this.keys=new Set()
+    this.tilt=new Tilt()
+    this.bind()
     this.deck=new TouchDeck(app.prefs)
     this.pressed=[]
     this.pad=null
@@ -27,17 +25,25 @@ export class Input {
     this.values={turn:0,throttle:0,brake:0,hand:0,look:0,back:0}
     const unlock=()=>app.audio.start()
     addEventListener('keydown',e=>{
-      if(e.metaKey||e.ctrlKey||e.altKey||!app.ready||e.target?.closest?.('input,textarea,select,[contenteditable]'))return
-      this.controller=false
       const code=e.code
-      if(!(directions[code]||commands[code]||menuKeys.has(code)&&app.menu.page))return
+      // Alt+E goes back one page, next to the browser's own Alt+Left.
+      if(e.altKey&&code==='KeyE'&&app.ready){e.preventDefault();if(!e.repeat)app.goBack();return}
+      if(e.metaKey||e.ctrlKey||e.altKey||!app.ready||e.target?.closest?.('input:not([type=range]),textarea,select,[contenteditable]'))return
+      this.controller=false
+      if(app.menu.page){
+        if(app.menu.capture){e.preventDefault();app.menu.capture(code);return}
+        if(!menuKeys.has(code)||e.target?.type==='range'&&code.startsWith('Arrow'))return
+        e.preventDefault()
+        if(!e.repeat)unlock()
+        if(!e.repeat||code.startsWith('Arrow'))app.menu.key(code)
+        return
+      }
+      const bound=this.map.get(code)
+      if(!bound)return
       e.preventDefault()
       if(!e.repeat)unlock()
-      if(app.menu.page){
-        if(!e.repeat||code.startsWith('Arrow'))app.menu.key(code)
-      }else if(directions[code]){
-        this.keys.add(code)
-      }else if(!e.repeat)app.action(commands[code])
+      if(bound.hold)this.keys.add(code)
+      else if(!e.repeat)app.action(bound.name)
     })
     addEventListener('keyup',e=>this.keys.delete(e.code))
     addEventListener('pointerdown',e=>{
@@ -57,6 +63,7 @@ export class Input {
     addEventListener('blur',()=>this.clear())
     addEventListener('contextmenu',e=>{if(e.target.closest?.('#touch'))e.preventDefault()})
   }
+  bind(){this.map=keyMap(this.app.prefs.keys)}
   clear(){
     this.feedback.stop()
     this.keys.clear()
@@ -93,7 +100,7 @@ export class Input {
           if(!app.audio.ac)app.audio.start()
           if(code){
             if(app.menu.page)app.menu.key(code)
-            else if(commands[code]&&i!==1)app.action(commands[code])
+            else if(padCommands[code]&&i!==1)app.action(padCommands[code])
           }
         }
         this.pressed[i]=active
@@ -110,9 +117,13 @@ export class Input {
       break
     }
     this.feedback.attach(app.prefs.vibration&&this.controller&&!app.menu.page?this.pad:null)
-    for(const code of this.keys)apply(directions[code])
+    for(const code of this.keys)apply(this.map.get(code)?.name)
     this.deck.read(v)
-    v.turn=clamp(v.turn,-1,1)
+    const p=app.prefs
+    if(p.steering===2&&!app.menu.page)v.turn+=this.tilt.read(p.reach)
+    // Quick, standard or calm hands. A held key still reaches full lock.
+    v.turn=clamp(v.turn*[.74,1,1.3][p.sensitivity??1],-1,1)
+    if(p.autogas&&this.deck.used&&!app.menu.page&&!v.brake&&!v.hand)v.throttle=1
     v.look=clamp(v.look,-1,1)
     return v
   }

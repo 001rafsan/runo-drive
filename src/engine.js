@@ -106,7 +106,7 @@ export class MotorSynth{
     this.surface.add(L,R,x,dx)
     this.traffic.add(L,R,x,dx,t)
     let cab=x[14],j=this.tap
-    const id=this.id,glass=this.pGlass[id]
+    const id=this.cars[this.id].id,glass=this.pGlass[id]
     const earL=this.earL,earR=this.earR,mask=this.mask
     const absorption=id===0?.861:id===1?.772:.717
     for(let i=0;i<n;i++){

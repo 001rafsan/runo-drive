@@ -25,7 +25,15 @@ export function designFor(saved){
   })
 }
 export function normalizedPaint(colours,i,value){
+  if(typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value))return value
   return Number.isInteger(value)&&value>=0&&value<colours.length?value:i
+}
+// A paint as one whole number for the other drivers: a place on the colour
+// card, or 1000 plus a free choice of red, green and blue.
+export const packPaint=v=>typeof v==='string'?1000+parseInt(v.slice(1),16):v
+export function readPaint(n){
+  if(!Number.isInteger(n)||n<0||n>1000+0xffffff||n>63&&n<1000)return
+  return n<1000?n:'#'+(n-1000).toString(16).padStart(6,'0')
 }
 export const liveryShader=/*glsl*/`
 uniform vec4 coachFinish;

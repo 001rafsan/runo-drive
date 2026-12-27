@@ -6,12 +6,14 @@ import {Motor,vehicleData} from '../src/motor.js'
 import {PanelDamage} from '../src/damage.js'
 import {Drive} from '../src/drive.js'
 import {LENGTH} from '../src/route.js'
+import {kitOf} from '../src/stable.js'
 
 const original=globalThis.fetch
-const fleet=[],full=[]
+const fleet=[],full=[],entrants={}
 try{
   globalThis.fetch=async p=>new Response(await readFile(new URL('../public/'+p,import.meta.url)))
   for(let id=0;id<6;id++)fleet.push(await vehicleData(id,true))
+  for(const id of [1,10,11])entrants[id]=await vehicleData(id,true)
   for(let id=0;id<3;id++)full.push(await vehicleData(id))
 }finally{globalThis.fetch=original}
 
@@ -22,8 +24,10 @@ const road={travel:43.7,speed:19.2,brake:.6}
 test('Grid liveries follow their entrants, then reset when pooled for ordinary traffic',()=>{
   const drive=new Drive()
   drive.reset(0,'race')
-  const cars=fleet.slice(0,3).map(data=>create(data))
+  const cars=[]
+  for(const id in entrants)cars[id]=create(entrants[id])
   const designs=new Set(),styles=cars.map(()=>new Set())
+  assert.ok(drive.traffic.every(t=>cars[t.id]))
   for(const t of drive.traffic){
     const car=cars[t.id]
     const {coachFinish,paintRGB}=car.params
@@ -34,7 +38,7 @@ test('Grid liveries follow their entrants, then reset when pooled for ordinary t
     assert.ok(shape[0]>0&&!styles[t.id].has(shape[0]))
     styles[t.id].add(shape[0])
     designs.add(shape.slice(0,3).join())
-    assert.equal(shape[3],t.id)
+    assert.equal(shape[3],kitOf(t.id))
     assert.ok(paintRGB.value.equals(before))
     // Actual measured wheel phase, axle travel and lamps override the
     // distance-driven pose used on kinematic traffic.
@@ -59,7 +63,7 @@ test('Grid liveries follow their entrants, then reset when pooled for ordinary t
     eps(car.rims[2].rotation.x,-.12-3/car.data.frontRadius)
   }
   assert.equal(designs.size,5)
-  for(const car of cars){
+  for(const car of Object.values(cars)){
     car.poseTraffic(road,.1,true)
     assert.deepEqual(car.params.coachFinish.value.toArray(),[0,0,0,car.data.id])
     assert.deepEqual(car.params.rotorGlow.value.toArray(),[0,0,0,0])
@@ -182,7 +186,7 @@ test('Close rim refinement halves the angular step while keeping the Blender nor
 test('An opponent keeps its bent upright and shared uniforms through a close pass, then repairs',()=>{
   const s=new Drive()
   s.reset(0,'race')
-  const t=s.traffic[0],eye=new Vector3(0,0,26),car=create(fleet[t.id],eye)
+  const t=s.traffic[0],eye=new Vector3(0,0,26),car=create(entrants[t.id],eye)
   const panel=new PanelDamage(car,null,new Vector4()),rim=car.rims[3]
   car.poseTraffic(t,.5,true)
   panel.strike({point:[.83,.56,-2.12],normal:[.56,0,-.83],speed:36,deltaV:27,traffic:true})

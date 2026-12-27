@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {Drive,TICK} from '../src/drive.js'
 import {setup} from '../src/chassis.js'
 import {mechanicalDamage,vehicleContact} from '../src/contact.js'
-import {raceGrid,difficultyNames} from '../src/race.js'
+import {raceField,difficultyNames} from '../src/race.js'
 import {clamp,curve,heading,LENGTH,noise,smooth} from '../src/route.js'
 
 const {abs,cos,hypot,max,min,sin,sqrt}=Math
@@ -30,13 +30,13 @@ function advance(s,seconds,controls){
 }
 
 test('race grid, staging, selections, start and separate drive and trial state',()=>{
-  const {s,events}=race(1,1)
+  const {s,events}=race(1,2),raceGrid=raceField(2)
   s.reset(20000,'race')
   assert.equal(s.d,0)
   assert.equal(s.racing,false)
   assert.equal(s.competing,true)
-  assert.equal(s.race.difficulty,1)
-  assert.deepEqual(difficultyNames,['Club','Pro'])
+  assert.equal(s.race.difficulty,2)
+  assert.deepEqual(difficultyNames,['Easy','Medium','High','Pro'])
   assert.deepEqual(s.race.order.map(row=>row.grid),[1,2,3,4,5,6])
   assert.equal(s.race.player,s.race.order[5])
   assert.equal(s.race.player.carId,1)
@@ -108,7 +108,7 @@ test('fixed steps, grouped updates and race restart give identical standings and
 })
 
 test('opponents away from the player follow their own pace, even when off camera',()=>{
-  const a=race(0,0).s,b=race(0,0).s,pro=race(0,1).s
+  const a=race(0,0).s,b=race(0,0).s,pro=race(0,2).s
   for(const s of [a,b,pro]){
     s.tick({throttle:.1})
     advance(s,8)
@@ -321,7 +321,7 @@ function pilot(fast=1){
   }
 }
 
-test('24 km wet Club race with five persistent entrants, clean overtakes and a player win',()=>{
+test('24 km wet Easy race with five persistent entrants, clean overtakes and a player win',()=>{
   const {s,events}=race(0,0,0)
   s.sampleWater=(l,d)=>smooth(-.2,.3,noise(l*1.3,d*.37))
   const driver=pilot(1)
@@ -363,8 +363,8 @@ test('24 km wet Club race with five persistent entrants, clean overtakes and a p
   }
 })
 
-test('Pro rivals finish 24 km on their own clocks and never respawn for a stopped player',()=>{
-  const {s,events}=race(2,1,0)
+test('High level rivals finish 24 km on their own clocks and never respawn for a stopped player',()=>{
+  const {s,events}=race(2,2,0)
   s.sampleWater=(l,d)=>smooth(-.2,.3,noise(l*1.3,d*.37))
   s.tick({throttle:.1})
   const entrants=[...s.traffic]

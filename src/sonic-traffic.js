@@ -4,10 +4,10 @@
 export function trafficBank(rate,cars){
   const models=[]
   const length=Math.ceil(.0126*rate)
-  for(let id=0;id<6;id++){
-    const m=cars[[0,1,2,0,2,2][id]]
-    const local=id>2
-    const stretch=[1,1,1,1.126,1.26,1.013][id]
+  for(let id=0;id<cars.length;id++){
+    const local=id>2&&id<6
+    const m=cars[[0,1,2,0,2,2][id]??id]
+    const stretch=[1,1,1,1.126,1.26,1.013][id]??1
     const g=1-Math.exp(-2*Math.PI*(local?1312:4652)/rate)
     const port=m.port.map(({pipe,edge,intake})=>{
       const soft=new Float32Array(length),open=new Float32Array(length)

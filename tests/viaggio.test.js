@@ -11,10 +11,14 @@ import {contactFrame,DentSolver} from '../src/damage-core.js'
 async function workshop(){
   const original=globalThis.fetch
   globalThis.fetch=async path=>new Response(await readFile(new URL('../public/'+path,import.meta.url)))
-  try{return await fetchFleet(vehicleData)}
+  try{
+    const fleet=await fetchFleet(vehicleData)
+    for(let i=0;i<3;i++)fleet[i]??=await vehicleData(i,true)
+    return fleet
+  }
   finally{globalThis.fetch=original}
 }
-const models=await workshop(),local=models.slice(3)
+const models=await workshop(),local=models.slice(3,6)
 const packet=i=>readFile(new URL('../public/models/'+i+'-lite.car',import.meta.url))
 const near=(x,y,tol)=>assert.ok(Math.abs(x-y)<tol,x+' differs from '+y)
 

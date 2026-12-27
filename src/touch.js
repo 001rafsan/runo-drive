@@ -1,5 +1,6 @@
 import {clamp} from './route.js'
 import {icon} from './icons.js'
+import {at,boxOf} from './turn.js'
 
 function pedal(gas){
   const paths=gas?
@@ -22,6 +23,8 @@ export function touchLayout(){
 }
 export function setTouch(root,p){
   root.classList.toggle('steerButtons',p.steering===1)
+  root.classList.toggle('steerTilt',p.steering===2)
+  root.classList.toggle('autoGas',!!p.autogas)
   root.classList.toggle('leftPedals',!!p.leftPedals)
   root.dataset.size=p.controlSize??1
   root.dataset.contrast=p.contrast??1
@@ -41,19 +44,21 @@ export class TouchDeck{
   constructor(prefs){
     this.prefs=prefs
     this.active=new Map()
+    this.used=false
   }
   begin(e,node){
+    this.used=true
     if(this.active.has(e.pointerId))this.end(e.pointerId)
     const type=node.dataset.hold
     if(type==='steer')for(const contact of this.active.values())if(contact.type===type)return
     const keys=pedalGroup.includes(type)?pedalGroup:steerGroup.includes(type)?steerGroup:null
     const lane=keys?.map(name=>{
       const button=node.parentElement.querySelector('[data-hold="'+name+'"]')
-      return {button,bounds:button.getBoundingClientRect()}
+      return {button,bounds:boxOf(button)}
     })
     node.setPointerCapture(e.pointerId)
-    const bounds=node.getBoundingClientRect()
-    const control={type,node,bounds,lane,level:1,y0:e.clientY}
+    const bounds=boxOf(node)
+    const control={type,node,bounds,lane,level:1,y0:at(e).y}
     this.active.set(e.pointerId,control)
     press(node,true)
     this.move(e)
@@ -61,9 +66,10 @@ export class TouchDeck{
   move(e){
     const c=this.active.get(e.pointerId)
     if(!c)return
+    const p=at(e)
     if(c.type==='steer'){
       const {width,left}=c.bounds
-      const x=(e.clientX-left)*2/Math.max(1,width)-1
+      const x=(p.x-left)*2/Math.max(1,width)-1
       c.level=steeringAt(x,this.prefs.reach)
       c.node.style.setProperty('--shift',Math.round(clamp(x,-.71,.71)*width*.5)+'px')
       c.node.style.setProperty('--twist',(c.level*85).toFixed(1)+'deg')
@@ -71,18 +77,18 @@ export class TouchDeck{
     }
     if(!c.lane)return
     for(const {button,bounds:b} of c.lane){
-      if(button===c.node||e.clientX<b.left+1||e.clientX>b.right-1||e.clientY<b.top-16||e.clientY>b.bottom+24)continue
+      if(button===c.node||p.x<b.left+1||p.x>b.right-1||p.y<b.top-16||p.y>b.bottom+24)continue
       const old=c.node
       c.node=button
       c.type=button.dataset.hold
-      c.y0=e.clientY
+      c.y0=p.y
       this.lift(old)
       press(button,true)
       break
     }
     if(pedalGroup.includes(c.type)){
       // Tap for full power. Pull the pedal toward you to feather the input.
-      c.level=clamp(1-Math.max(0,e.clientY-c.y0-7)/56,.08,1)
+      c.level=clamp(1-Math.max(0,p.y-c.y0-7)/56,.08,1)
       c.node.style.setProperty('--travel',c.level.toFixed(2))
     }
   }

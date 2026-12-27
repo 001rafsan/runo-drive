@@ -156,7 +156,7 @@ test('Front impact compresses the struck axle and unloads the same axle of the c
   const front=(a)=>a.ride.wheels[0].load+a.ride.wheels[1].load
   for(let i=0;i<6;i++){sample(s);sample(t)}
   assert.ok(s.ride.frontShock>.05&&t.ride.frontShock<-.045)
-  assert.ok(front(s)>setup[0].front+.05&&front(t)<setup[1].front-.04)
+  assert.ok(front(s)>setup[0].front+.05&&front(t)<setup[t.id].front-.04)
   for(const a of [s,t]){
     near(a.ride.wheels.reduce((sum,w)=>sum+w.load,0),1)
     for(let i=0;i<119;i++)sample(a)

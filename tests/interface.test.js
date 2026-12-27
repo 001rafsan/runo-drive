@@ -12,6 +12,7 @@ import {LightRig} from '../src/light.js'
 import {Glance} from '../src/glance.js'
 import {Renderer} from '../src/renderer.js'
 import {profiles} from '../src/fidelity.js'
+import {garage} from '../src/stable.js'
 import {WorkTimer} from '../src/driving-resolution.js'
 import {cartography} from '../src/chart.js'
 import {Trial} from '../src/trial.js'
@@ -72,6 +73,7 @@ function app(){
   a.game=fakeGame()
   a.workTimer=new WorkTimer({getExtension:()=>null})
   a.hud.chart.attach(a.game)
+  a.prefs.imperial=true
   a.applyPrefs()
   a.hud.root.hidden=false
   a.menu.close()
@@ -81,6 +83,13 @@ function uniqueIds(){
   const nodes=[...document.querySelectorAll('[id]')],ids=nodes.map(el=>el.id)
   assert.equal(ids.length,new Set(ids).size)
 }
+// A second page load, which leaves the keyboard with the first one.
+function reload(){
+  const kept=new Map(listeners),b=new RunoDrive()
+  for(const [type,fn] of kept)listeners.set(type,fn)
+  return b
+}
+const chosen=m=>m.items[m.index].dataset.action
 const key=(code,kind='keydown',repeat=false)=>listeners.get(kind)({code,repeat,preventDefault:empty})
 
 test('The shoreline and every contour are finite, connected and continuous at all 300 survey boundaries',()=>{
@@ -143,18 +152,21 @@ test('Menus restore selection and keep controller settings, paint, units and vie
   const a=app(),m=a.menu,s=a.state
   key('Escape')
   assert.equal(m.page,'pause')
-  key('ArrowDown');key('Enter')
+  assert.equal(chosen(m),'resume')
+  key('ArrowRight');key('Enter')
   assert.equal(m.page,'garage')
   await m.act('car-1')
   assert.equal(s.carId,1)
   await m.act('paint-6')
   assert.equal(a.prefs.paints[1],6)
-  assert.equal(document.querySelectorAll('.swatch').length,colours.length)
+  assert.equal(document.querySelectorAll('button.swatch').length,colours.length)
+  assert.equal(document.querySelectorAll('.swatch input[type=color]').length,1)
+  const side=Math.cos(m.orbit.azimuth)
   key('KeyC')
-  assert(m.orbit.azimuth>1.6)
+  assert(side*Math.cos(m.orbit.azimuth)<0)
   key('Escape')
   assert.equal(m.page,'pause')
-  assert.equal(m.index,1)
+  assert.equal(chosen(m),'garage')
   await m.act('settings')
   assert.equal(a.prefs.imperial,true)
   assert.equal(a.game.cockpit.imperial,true)
@@ -389,11 +401,11 @@ test('The paddle setting handles both keyboard and controller and keeps rear vie
   }
 })
 
-test('The three garage orders persist independently, with both directions and per-car restoration',async()=>{
+test('Every garage order persists independently: paint, trim, wheels and parts, with a way back to the factory car',async()=>{
   const a=app(),m=a.menu
   m.show('pause')
   await m.act('garage')
-  for(const id of [1,0,2]){
+  for(const [n,id] of [1,6,10].entries()){
     await m.act('car-'+id)
     assert.equal(a.game.car.tint,lineup[id].tint)
     await m.act('workshop')
@@ -401,32 +413,81 @@ test('The three garage orders persist independently, with both directions and pe
     const previousAzimuth=m.orbit.azimuth
     key('KeyC')
     assert(Math.cos(previousAzimuth)*Math.cos(m.orbit.azimuth)<0)
-    key('ArrowRight')
+    await m.act('paint-'+(lineup[id].tint+1)%colours.length)
     assert.equal(a.game.car.tint,(lineup[id].tint+1)%colours.length)
-    key('ArrowDown')
-    for(let i=0;i<=id;i++)key('ArrowRight')
-    key('ArrowDown');key('ArrowLeft')
-    key('ArrowDown');key('ArrowRight')
-    assert.deepEqual(a.game.car.order,[id+1,2,1])
+    await m.act('trim-0-'+(n+1));await m.act('trim-1-2');await m.act('trim-2-1')
+    assert.deepEqual(a.game.car.order,[n+1,2,1])
     key('Escape')
     assert.equal(m.page,'garage')
-    assert.equal(m.index,id)
+    assert.equal(chosen(m),'car-'+id)
     uniqueIds()
   }
-  const b=new RunoDrive()
-  assert.deepEqual(b.prefs.designs,[[1,2,1],[2,2,1],[3,2,1]])
-  await m.act('car-1')
+  const b=reload()
+  assert.deepEqual([1,6,10].map(id=>b.prefs.designs[id]),[[1,2,1],[2,2,1],[3,2,1]])
+  await m.act('car-6')
   await m.act('workshop')
-  await m.act('factory')
+  const stock=a.state.car.power,stop=a.state.cfg.stop
+  await m.act('slot-engine')
+  assert.equal(chosen(m).slice(0,4),'slot')
+  key('ArrowUp')
+  assert.match(chosen(m),/^fit-engine-/)
+  await m.act('fit-engine-1')
+  assert.equal(a.prefs.mods[6].engine,1)
+  assert(a.state.car.power>stock)
+  await m.act('fit-brakes-2');await m.act('fit-aero-1')
+  assert(a.state.cfg.stop>stop)
+  assert.deepEqual(reload().prefs.mods[6],a.prefs.mods[6])
+  // Upgraded brakes on the road
+  a.restart(0,'drive')
+  a.state.vel=30;a.state.tick({brake:1});a.state.tick({brake:1})
+  assert(a.state.vel<30&&Number.isFinite(a.state.vel))
+  m.show('pause');await m.act('workshop');await m.act('factory')
   assert.deepEqual(a.game.car.order,[0,0,0])
-  assert.equal(a.game.car.tint,lineup[1].tint)
-  assert.deepEqual(new RunoDrive().prefs.designs,[[1,2,1],[0,0,0],[3,2,1]])
+  assert.equal(a.game.car.tint,lineup[6].tint)
+  assert.equal(a.state.car.power,stock)
+  assert.deepEqual([1,6,10].map(id=>reload().prefs.designs[id]),[[1,2,1],[0,0,0],[3,2,1]])
 })
 test('Paint, trim and wheel preferences reject malformed storage fields',()=>{
-  saved.set('runo-drive-meghpahar-1',JSON.stringify({paints:['map',null,7],designs:[[2,1,-1],{},['2',100,2]]}))
+  saved.set('rafsan-rider-1',JSON.stringify({car:2,paints:['map',null,7,0,0,0,'#12ab9F','#12'],designs:[[2,1,-1],{},['2',100,2]],mods:[0,0,0,0,0,0,{engine:3,tyres:9,aero:'1'}],keys:{pause:'KeyL',nothing:'KeyT',gas:7},medals:[1,9,'2']}))
   const p=new RunoDrive().prefs
-  assert.deepEqual(p.paints,[lineup[0].tint,lineup[1].tint,7])
-  assert.deepEqual(p.designs,[[2,1,0],[0,0,0],[0,0,2]])
+  assert.deepEqual(p.paints.slice(0,3),[lineup[0].tint,lineup[1].tint,7])
+  assert.equal(p.paints[6],'#12ab9F')
+  assert.equal(p.paints[7],lineup[7].tint)
+  assert.deepEqual(p.designs.slice(0,3),[[2,1,0],[0,0,0],[0,0,2]])
+  assert.equal(p.mods[6].engine,3)
+  assert.equal(p.mods[6].tyres+p.mods[6].aero,0)
+  assert.deepEqual(p.medals,[1,0,0,0])
+  assert(!('nothing' in p.keys)&&!('gas' in p.keys))
+  assert(garage.includes(p.car))
+})
+test('The colour picker, key binding, Q and E and the back key work from the menu',async()=>{
+  const a=app(),m=a.menu
+  await a.select(6)
+  key('Escape')
+  const first=a.state.carId
+  key('KeyE');await new Promise(resolve=>setTimeout(resolve))
+  assert.equal(a.state.carId,garage[(garage.indexOf(first)+1)%garage.length])
+  key('KeyQ');await new Promise(resolve=>setTimeout(resolve))
+  assert.equal(a.state.carId,first)
+  await m.act('hex-3366cc')
+  assert.equal(a.prefs.paints[first],'#3366cc')
+  assert.equal(reload().prefs.paints[first],'#3366cc')
+  await m.act('controls')
+  await m.act('bind-camera')
+  key('KeyL')
+  assert.equal(a.prefs.keys.camera,'KeyL')
+  m.close()
+  const view=a.prefs.camera
+  key('KeyL')
+  assert.equal(a.prefs.camera,(view+1)%5)
+  key('KeyC')
+  assert.equal(a.prefs.camera,(view+1)%5)
+  assert(a.goBack());assert.equal(m.page,'pause')
+  await m.act('settings')
+  key('Backspace');assert.equal(m.page,'pause')
+  assert(a.goBack());assert(!a.goBack())
+  await m.act('controls');await m.act('keysReset')
+  assert.deepEqual(a.prefs.keys,{})
 })
 
 test('The photo camera keeps its aperture and subject while cycling views',()=>{
@@ -484,12 +545,12 @@ test('Every scenic start opens a real point on the uninterrupted road and preser
     await m.act('route')
     assert(m.root.querySelector('[data-action=lookouts]'))
     await m.act('lookouts')
-    m.highlight(i);m.key('Enter')
+    m.highlight(m.items.findIndex(b=>b.dataset.action==='site-'+i));m.key('Enter')
     assert.equal(m.page,'viewpoint')
     assert(m.root.textContent.includes(site.description))
     assert(m.root.textContent.includes(' mi'))
     m.key('Escape')
-    assert.equal(m.index,i)
+    assert.equal(chosen(m),'site-'+i)
     m.key('Enter');m.key('Enter')
     assert(!m.page)
     assert.equal(s.entry,site.d)
@@ -515,7 +576,8 @@ test('The race grid, event locks, standings and transition to free drive work wi
   await m.act('race')
   assert.equal(rows().length,6)
   assert.match(rows()[5].textContent,/You/)
-  key('ArrowRight')
+  assert.equal(chosen(m),'level-0')
+  key('ArrowRight');key('Enter')
   assert.equal(a.prefs.difficulty,1)
   await m.act('raceNow')
   assert(s.competing&&!s.racing&&!m.page&&!s.trafficEnabled)
@@ -527,8 +589,8 @@ test('The race grid, event locks, standings and transition to free drive work wi
   assert.equal(by('discipline').textContent,'Road race')
   key('Escape')
   await m.act('garage')
-  await m.act('car-2')
-  assert.equal(s.race.player.carId,2)
+  await m.act('car-9')
+  assert.equal(s.race.player.carId,9)
   key('Escape');key('Escape')
   a.action('pilot')
   assert(!s.autopilot)
@@ -540,8 +602,8 @@ test('The race grid, event locks, standings and transition to free drive work wi
   assert(!m.root.querySelector('[data-action="garage"]'))
   assert(!m.root.querySelector('[data-action="trial"]'))
   const traffic=a.prefs.traffic
-  for(const name of ['lookouts','garage','car-0','set-traffic','set-difficulty','sector-1','trialNow','bookmarkNow','endTrialNow'])await m.act(name)
-  assert.equal(s.carId,2)
+  for(const name of ['lookouts','garage','car-0','set-traffic','level-2','workshop','carNext','map-meghpahar','sector-1','trialNow','bookmarkNow','endTrialNow'])await m.act(name)
+  assert.equal(s.carId,9)
   assert.equal(m.page,'pause')
   assert.equal(a.prefs.traffic,traffic)
   assert.equal(a.prefs.difficulty,1)

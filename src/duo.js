@@ -3,6 +3,7 @@ import {RoadPair,readFrame} from './road-pair.js'
 import {scanCode} from './invite-qr.js'
 import {sections,stageAt,STAGE,LENGTH,clamp} from './route.js'
 import {lineup} from './motor.js'
+import {nextVehicle} from './stable.js'
 import {icon} from './icons.js'
 
 const hostStore='runo-drive-host-v1',roomStore='runo-drive-room-v1'
@@ -25,7 +26,7 @@ function remember(area,name,value){
 const row=(action,label,art,primary=false)=>'<button data-action="duo-'+action+'" class="row duplex'+(primary?' entry':'')+'">'+
   icon(art)+'<span>'+label+'</span></button>'
 function pairCode(code){return '<strong class="pairCode">'+code.slice(0,2)+' '+code.slice(2)+'</strong>'}
-const offline='Open the online version of RUNO Drive to join a private drive.'
+const offline='Open the online version of Rafsan Rider to join a private drive.'
 export class Duo{
   constructor(app,staging=false){
     this.app=app
@@ -65,6 +66,10 @@ export class Duo{
   get active(){return !!this.app.state.pair}
   get setup(){return this.link?.setup}
   get invitation(){return location.origin+location.pathname+'#join='+this.link.code}
+  get canRegroup(){
+    const t=this.app.state.pair?.peer
+    return !!t?.active&&!t.wrecked&&Math.abs(t.d-this.app.state.d)>40
+  }
   get waiting(){return !!this.link&&!this.link.start}
   get startDelay(){return this.link?.start?this.link.start-this.link.clock:0}
   updateExpiry(){
@@ -261,7 +266,7 @@ export class Duo{
       this.refresh(true);$('inviteUrl')?.select();return
     }
     if(name==='share'&&this.waiting){
-      try{await navigator.share({title:'RUNO Drive · Private drive',url:this.invitation})}
+      try{await navigator.share({title:'Rafsan Rider · Private drive',url:this.invitation})}
       catch(e){if(e.name!=='AbortError')return this.act('copy')}
       return
     }
@@ -271,7 +276,7 @@ export class Duo{
       this.busy=true
       if($('driveCode'))this.code=normalizeCode($('driveCode').value)
       this.refresh(true)
-      try{await a.select((a.state.carId+step+3)%3)}catch{this.notice='Car unavailable. Try again.'}
+      try{await a.select(nextVehicle(a.state.carId,step))}catch{this.notice='Car unavailable. Try again.'}
       finally{this.busy=false}
     }
     if(name==='remember'){

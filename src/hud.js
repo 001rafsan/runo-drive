@@ -6,6 +6,8 @@ import {timeToRepair} from './incident.js'
 import {clamp,sections,stageAt,STAGE,LENGTH,finishName,timeStr} from './route.js'
 import {outlinedSpeed,dial,startAngle,sweep} from './instruments.js'
 import {compass} from './navigation.js'
+import {isBike,kitOf} from './stable.js'
+import {turned} from './turn.js'
 export {dial}
 const $=id=>document.getElementById(id)
 const text=(el,v)=>{if(el.textContent!==v)el.textContent=v}
@@ -52,6 +54,8 @@ export class HUD{
           <small id="rival"></small><small id="penalty"></small>
         </aside>
         <div class="quick">
+          <button data-do="menu" class="goBack" aria-label="Back to the menu" title="Back · Escape">`+icon('left',20)+`</button>
+          <i></i>
           <button class="tapCamera" data-hold="back" aria-label="Hold for rear view">`+icon('rear',18)+`</button>
           <button class="tapCamera" data-do="camera" aria-label="Change camera">`+icon('view',18)+`</button>
           <button data-do="sound" id="sound" aria-label="Toggle audio" title="Toggle audio · M"></button>
@@ -78,7 +82,7 @@ export class HUD{
     this.showTime=0;this.nextMap=0
     this.announce=''
     this.isTouch=matchMedia('(pointer:coarse)')
-    this.wideCabin=matchMedia('(min-aspect-ratio:4/3)')
+    this.wideCabin={get matches(){return turned()||matchMedia('(min-aspect-ratio:4/3)').matches}}
     this.mapFrame=hud.querySelector('.navigator')
     hud.querySelectorAll('button[data-do]').forEach(b=>b.onclick=()=>{onAction(b.dataset.do);b.blur()})
   }
@@ -131,7 +135,7 @@ export class HUD{
       // The Corsa and Falco show the route on their passenger-side
       // display. Keep the HUD map on the classic car and on narrow views
       // where the in-dash display is outside the camera's field of view.
-      const onDash=!this.dialVisible&&s.carId!==2&&this.wideCabin.matches
+      const onDash=!this.dialVisible&&!isBike(s.carId)&&kitOf(s.carId)!==2&&this.wideCabin.matches
       if(this.mapFrame.hidden!==onDash)this.mapFrame.hidden=onDash
       if(!this.compact&&!onDash)this.drawMap(s,dest)
       this.nextMap=now+48

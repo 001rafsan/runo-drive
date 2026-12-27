@@ -1,4 +1,4 @@
-// RUNO Drive on Cloudflare: the game's files come from its CDN; a private drive for two lives in one Durable Object.
+// Rafsan Rider on Cloudflare: the game's files come from its CDN; a private drive for two lives in one Durable Object.
 import { DurableObject } from 'cloudflare:workers';
 import { drives, exchange, table, TABLE } from './drive-room.js';
 

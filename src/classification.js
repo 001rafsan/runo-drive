@@ -1,5 +1,7 @@
-import {lineup,colours} from './motor.js'
-import {raceGrid} from './race.js'
+import {lineup} from './motor.js'
+import {raceField} from './race.js'
+import {isBike} from './stable.js'
+import {hexOf} from './motor.js'
 import {timeStr} from './route.js'
 import {lengthLabel} from './hud.js'
 
@@ -7,7 +9,7 @@ import {lengthLabel} from './hud.js'
 // The field freezes the instant you cross. No invented times for cars behind.
 export function raceTable(s,p){
   const grid=!s.competing
-  const rows=grid?[...raceGrid,{name:'You',player:true,carId:s.carId}]:s.race.order
+  const rows=grid?[...raceField(p.difficulty,isBike(s.carId)),{name:'You',player:true,carId:s.carId}]:s.race.order
   const first=rows[0]
   const gap=r=>{
     if(grid)return ''
@@ -22,7 +24,7 @@ export function raceTable(s,p){
     rows.map((r,i)=>{
       const tint=r.player?p.paints[s.carId]:r.tint
       return '<tr'+(r.player?' class="playerRow"':'')+'><td>'+(i+1)+'</td><th scope="row">'+r.name+'</th>'+
-        '<td><i style="--paint:'+colours[tint][1]+'"></i>'+lineup[r.carId].name+'</td>'+
+        '<td><i style="--paint:'+hexOf(tint)+'"></i>'+lineup[r.carId].name+'</td>'+
         (grid?'':'<td>'+gap(r)+'</td>')+'</tr>'
     }).join('')+'</tbody></table>'
 }

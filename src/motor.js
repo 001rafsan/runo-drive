@@ -4,6 +4,7 @@ import {attachFlex} from './flex.js'
 import {setupArm,moveArm} from './wishbone.js'
 import {designFor,gridDesign,liveryShader} from './livery.js'
 import {localVehicles} from './fleet.js'
+import {lineup,vehicles,kitOf} from './stable.js'
 import {LENGTH} from './route.js'
 import {binary} from './asset.js'
 import {prepareCalipers,attachCalipers} from './calipers.js'
@@ -11,49 +12,134 @@ import {attachRolling,rollingVertex,rollingFragment} from './rolling.js'
 import {selectRims} from './rim.js'
 import {attachCabin,glazing} from './glazing.js'
 
-export const lineup = [
-  {name:'Chita 6S', year:'2025', type:'Twin-turbo flat six', power:518, weight:1510, speed:305, grip:1.08, edge:.994, tint:0},
-  {name:'Baaz R', year:'2026', type:'Naturally aspirated V10', power:702, weight:1430, speed:335, grip:1.16, edge:1.04, tint:1},
-  {name:'Bijli 82', year:'1982', type:'Turbocharged V6', power:362, weight:1150, speed:278, grip:.98, edge:.955, tint:3},
-]
+export {lineup}
 export const colours=[
   ['Titanium','#626a76'],['Vermilion','#ab1e0a'],['Giallo','#f2a218'],['Alpine','#0e5148'],
   ['Porcelain','#d6d3cc'],['Midnight','#15191f'],['Riviera','#184e8a'],['Barolo','#6f1223'],
+  ['Glacier','#86aeca'],['Slate','#3b3f44'],['Desert','#b99f76'],['Lagoon','#0a8f8f'],
+  ['Mango','#e2620c'],['Orchid','#5b2a86'],['Mint','#7fc7a2'],['Rose','#d0587e'],
+  ['Lime','#8fb515'],['Cobalt','#1226b0'],['Copper','#8c4a24'],['Snow','#f4f4f2'],
 ]
+export const isHex=v=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v)
+export const hexOf=p=>isHex(p)?p:(colours[p]??colours[0])[1]
 export function paint(p){
-  const rgb=typeof p==='string'?p:colours[p][1]
-  return new T.Color(rgb).convertLinearToSRGB()
+  return new T.Color(hexOf(p)).convertLinearToSRGB()
 }
-export async function vehicleData(id,lite=false){
-  const res=await binary('./models/'+id+(lite?'-lite':'')+'.car')
-  if(!res.ok) throw Error('Vehicle '+id+' unavailable')
-  const buf=await res.arrayBuffer()
-  if(new Uint32Array(buf,0,1)[0]!==0x31525453) throw Error('Invalid vehicle data')
-  const [offset,radius,frontRadius,rear,front,tail]=new Float32Array(buf,4,6)
-  let p=28
-  function group(){
-    const [n,i]=new Uint32Array(buf,p,2);p+=8
-    const v=new Int16Array(buf,p,n*8);p+=n*16
-    const idx=new Uint32Array(buf,p,i);p+=i*4
-    const g=new T.BufferGeometry()
-    const pos=new Float32Array(n*3), normal=new Int16Array(n*3), surface=new Uint8Array(n*2)
-    for(let k=0;k<n;k++){
-      for(let j=0;j<3;j++){
-        pos[k*3+j]=v[k*8+j]/12000
-        normal[k*3+j]=v[k*8+j+3]
-      }
-      surface[k*2]=v[k*8+6];surface[k*2+1]=v[k*8+7]
-    }
-    g.setAttribute('position',new T.BufferAttribute(pos,3))
-    g.setAttribute('normal',new T.BufferAttribute(normal,3,true))
-    g.setAttribute('finish',new T.BufferAttribute(surface,2))
-    g.setIndex(new T.BufferAttribute(idx,1))
-    g.computeBoundingSphere()
-    return g
+// A model packet: header, body, wheel, then for the new vehicles a table of
+// optional triangle ranges ("TAGS") for the wings and tuning parts.
+const packets=new Map()
+function packet(id,lite){
+  const key=id+(lite?'-lite':'')
+  if(packets.has(key))return packets.get(key)
+  const job=binary('./models/'+key+'.car').then(async res=>{
+    if(!res.ok)throw Error('Vehicle '+id+' unavailable')
+    const buf=await res.arrayBuffer()
+    if(new Uint32Array(buf,0,1)[0]!==0x31525453)throw Error('Invalid vehicle data')
+    return buf
+  })
+  // Keep the last two tunable shells, so trying on a wing does not
+  // download the car again. The original cars have nothing to try on.
+  if(vehicles.has(id)){
+    packets.set(key,job)
+    job.catch(()=>packets.delete(key))
+    const full=[...packets.keys()].filter(k=>!k.endsWith('-lite'))
+    if(!lite&&full.length>2)packets.delete(full[0])
   }
-  const variant=id
+  return job
+}
+export const factoryLook=2 // bit 1: the wing the car leaves the factory with
+function groupAt(buf,p,skip){
+  const [n,i]=new Uint32Array(buf,p,2);p+=8
+  const v=new Int16Array(buf,p,n*8);p+=n*16
+  let idx=new Uint32Array(buf,p,i);p+=i*4
+  // Leave the parts that are not fitted out of both the index and the
+  // vertex list. Damage and glass surveys then see just this car.
+  let from=null,count=n
+  if(skip?.length){
+    const keep=[],seen=new Int32Array(n).fill(-1)
+    let at=0
+    for(const [a,b] of [...skip,[i,i]]){
+      for(let k=at;k<a;k++)keep.push(idx[k])
+      at=b
+    }
+    from=[];count=0
+    const out=new Uint32Array(keep.length)
+    for(let k=0;k<n;k++)seen[k]=-2
+    for(const k of keep)seen[k]=-1
+    for(let k=0;k<n;k++)if(seen[k]===-1){seen[k]=count++;from.push(k)}
+    for(let k=0;k<keep.length;k++)out[k]=seen[keep[k]]
+    idx=out
+  }
+  const g=new T.BufferGeometry()
+  const pos=new Float32Array(count*3), normal=new Int16Array(count*3), surface=new Uint8Array(count*2)
+  for(let k=0;k<count;k++){
+    const q=(from?from[k]:k)*8
+    for(let j=0;j<3;j++){
+      pos[k*3+j]=v[q+j]/12000
+      normal[k*3+j]=v[q+j+3]
+    }
+    surface[k*2]=v[q+6];surface[k*2+1]=v[q+7]
+  }
+  g.setAttribute('position',new T.BufferAttribute(pos,3))
+  g.setAttribute('normal',new T.BufferAttribute(normal,3,true))
+  g.setAttribute('finish',new T.BufferAttribute(surface,2))
+  g.setIndex(new T.BufferAttribute(idx,1))
+  g.computeBoundingSphere()
+  return [g,p]
+}
+function partTable(buf,p){
+  if(p+8>buf.byteLength)return []
+  const [tag,n]=new Uint32Array(buf,p,2)
+  if(tag!==0x53474154)return []
+  const t=new Uint32Array(buf,p+8,n*3),out=[]
+  for(let i=0;i<n;i++)out.push([t[i*3],t[i*3+1],t[i*3+2]])
+  return out
+}
+function skipGroup(buf,p){
+  const [n,i]=new Uint32Array(buf,p,2)
+  return p+8+n*16+i*4
+}
+// Bolt-on wheels share one hub face. Fit them to each axle's rolling
+// radius and leave the tread width alone.
+const forged=new Map()
+export const wheelStyles=['Factory','Mesh ten','Multi spoke','Blade five','Star five','Classic five','Twin seven']
+const styleRims=[null,[.262,.150,10],[.285,.153,20],[.245,.118,5],[.272,.150,5],[.238,.116,5],[.273,.147,7]]
+const styleRadius=[0,.352,.366,.332,.364,.325,.364]
+async function styledWheel(style,lite,radius){
+  const key=style+(lite?'-lite':'')
+  if(!forged.has(key)){
+    const job=binary('./models/rim-'+key+'.bin').then(async res=>{
+      if(!res.ok)throw Error('Wheel unavailable')
+      return groupAt(await res.arrayBuffer(),0)[0]
+    })
+    job.catch(()=>forged.delete(key))
+    forged.set(key,job)
+  }
+  const g=(await forged.get(key)).clone(),k=radius/styleRadius[style],p=g.attributes.position
+  for(let i=0;i<p.count;i++)p.setXYZ(i,p.getX(i),p.getY(i)*k,p.getZ(i)*k)
+  g.computeBoundingSphere()
+  const [lip,width,spokes]=styleRims[style]
+  return {wheel:g,rim:[lip*k,width,spokes]}
+}
+export async function vehicleData(id,lite=false,look=factoryLook,style=0){
+  const buf=await packet(id,lite)
+  const [offset,radius,frontRadius,rear,front,tail]=new Float32Array(buf,4,6)
+  const spec=vehicles.get(id)
+  const last=skipGroup(buf,skipGroup(buf,28))
+  const table=partTable(buf,spec?.bike?skipGroup(buf,last):last)
+  const skip=table.filter(([tag])=>tag<32&&!(look>>tag&1)).map(t=>[t[1],t[2]])
+  const pieces=table.filter(([tag])=>tag>=100).map(([tag,a,b])=>[tag-100,a,b])
+  const [body,next]=groupAt(buf,28,skip)
+  let [wheel,end]=groupAt(buf,next),rim=spec?.rim
+  const steering=spec?.bike?groupAt(buf,end)[0]:undefined
+  if(style&&spec&&!spec.bike||style&&id<3){
+    const custom=await styledWheel(style,lite,radius)
+    wheel.dispose()
+    wheel=custom.wheel;rim=custom.rim
+  }
   const label=localVehicles[id-3]??lineup[id]?.name
-  return prepareCalipers({id:id%3,variant,label,lite,offset,radius,frontRadius,rear,front,tail,body:group(),wheel:group()})
+  return prepareCalipers({id:kitOf(id),variant:id,label,lite,offset,radius,frontRadius,rear,front,tail,
+    rim,look,style,bike:spec?.bike,pieces:pieces.length?pieces:undefined,body,wheel,...steering&&{steering}})
 }
 const vertexShader=/*glsl*/`
 varying vec3 vLocal,vWorld,vNormal,vFace;
@@ -396,7 +482,7 @@ export class Motor extends T.Group{
       uniforms.surfaceTag={value:.04}
       uniforms.coatState={value:new T.Vector4(.85,.044,.044,.174)}
       uniforms.sillState={value:new T.Vector3(.018,.018,0)}
-      this.updateCabin=attachCabin(uniforms,data.id)
+      this.updateCabin=attachCabin(uniforms,data.id,vehicles.get(data.variant)?.glass)
     }
     this.updateRolling=attachRolling(this)
     this.material=new T.ShaderMaterial({vertexShader,fragmentShader:lib+fragmentShader,uniforms,
@@ -467,7 +553,7 @@ export class Motor extends T.Group{
     this.updateFlex?.(ride)
     this.updateCabin?.(steer,pitch,roll)
     this.shell.rotation.set(pitch,0,roll)
-    this.shell.position.y=heave
+    this.shell.position.y=heave+(this.drop||0)
     this.params.brake.value=brake
     this.params.lamps.value=light
     this.params.reverse.value=reverse?1:0

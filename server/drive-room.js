@@ -1,4 +1,4 @@
-// The private drive for two, from Strada (MIT, see LICENSE-STRADA.txt). In RUNO Drive every invitation has a
+// The private drive for two, from Strada (MIT, see LICENSE-STRADA.txt). In Rafsan Rider every invitation has a
 // room of its own (one Durable Object), so anybody can host; no owner's pass is needed.
 // Two-seat rendezvous. No room list, names or cumulative driving log.
 // Access to the host action and each of the two seats is independent.
@@ -21,7 +21,7 @@ async function digest(key){
 }
 const allowed=(s,n)=>Number.isInteger(s)&&s>=0&&s<n
 function validSetup(s){
-  return !!s&&allowed(s.sector,6)&&allowed(s.sky,3)&&allowed(s.weather,4)&&allowed(s.car,3)
+  return !!s&&allowed(s.sector,6)&&allowed(s.sky,3)&&allowed(s.weather,4)&&allowed(s.car,32)
 }
 async function body(req){
   if(!/^application\/json(?:\s*;|$)/i.test(req.headers.get('Content-Type')||''))return

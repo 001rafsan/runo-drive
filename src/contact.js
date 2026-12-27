@@ -1,6 +1,7 @@
 import {lineup} from './motor.js'
 import {setup} from './chassis.js'
 import {impactRide} from './ride.js'
+import {kitOf,vehicles} from './stable.js'
 import {LENGTH,RAIL,PAVE,heading,curve,roadPoint,blend,bridges,tunnels,clamp,smooth} from './route.js'
 
 const {sin,cos,hypot,abs,max,min,sign,PI}=Math
@@ -11,7 +12,7 @@ export const WRECK_DELTA_V=15
 // (forward,right). At the renderer boundary only, convert to (x, y, z).
 const hulls=setup.map((cfg,i)=>{
   const w=lineup[i].edge-.011,n=cfg.nose-.028,b=cfg.tail-.018
-  const shoulder=i===0 ? .178:i===1 ? .137:.091
+  const shoulder=vehicles.get(i)?.shoulder??[.178,.137,.091][kitOf(i)]
   return [[n,-w+shoulder],[n,w-shoulder],[n-.298,w],[-b+.232,w],[-b,w-shoulder],[-b,-w+shoulder],[-b+.232,-w],[n-.298,-w]]
 })
 
@@ -73,7 +74,7 @@ function faceContact(a,b){
 }
 function local(a,x,y,nx,ny){
   return {
-    point:[-a.r*x+a.c*y,.549+(a.id===2 ? .013:0),-(a.c*x+a.r*y)],
+    point:[-a.r*x+a.c*y,.549+(kitOf(a.id)===2 ? .013:0),-(a.c*x+a.r*y)],
     normal:[-a.r*nx+a.c*ny,0,-(a.c*nx+a.r*ny)]
   }
 }
@@ -98,7 +99,7 @@ export function mechanicalDamage(s,id,point,dv){
     const hit=clamp(corner*severity*1.154*proximity,0,1)
     tyres[i]+=(1-tyres[i])*hit
   }
-  const zone=.284+.716*smooth(-.86,id===1 ? .71:1.15,z)
+  const zone=.284+.716*smooth(-.86,kitOf(id)===1 ? .71:1.15,z)
   const damage=smooth(2.85,17.2,dv)*zone*(1-.231*corner)
   s.engineDamage=1-(1-(s.engineDamage||0))*(1-damage)
 }

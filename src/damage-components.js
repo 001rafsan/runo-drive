@@ -14,18 +14,27 @@ const housings=[
 // Identify self-contained components against pristine vertex data. Never
 // assume a particular triangle number or touch a shared body index. If a
 // new mesh welds a component to its parent, leave the component attached.
-export function measureParts({rest,idx,ids,variant}){
+export function measureParts({rest,idx,ids,variant,pieces}){
   const box=housings[variant]
-  if(!box)return []
-  const [x0,y0,y1,z0,z1]=box
+  if(!box&&!pieces)return []
   const ranges=[null,null,null]
+  if(pieces){
+    // The new cars name these pieces in the packet itself.
+    for(const [slot,a,b] of pieces){
+      const range=ranges[slot]={low:Infinity,high:-Infinity,triangles:[]}
+      for(let i=a;i<b;i++){range.low=min(range.low,idx[i]);range.high=max(range.high,idx[i])}
+      for(let i=a;i<b;i+=3)range.triangles.push(i)
+    }
+    return dimensions(ranges,rest,true)
+  }
+  const [x0,y0,y1,z0,z1]=box
   let cy=0,cz=0,n=0
   for(let i=0,j=0;i<ids.length;i+=2,j+=3){
     if(ids[i]!==12||rest[j+2]<1.8||abs(rest[j])>.31||rest[j+1]>.58)continue
     cy+=rest[j+1];cz+=rest[j+2];n++
   }
   cy/=n||1;cz/=n||1
-  const height=variant>=3?.092:.073
+  const height=variant>=3&&variant<6?.092:.073
   let last=-1,first=0,country=false
   for(let i=0,j=0;i<=rest.length/3;i++,j+=3){
     const x=rest[j],y=rest[j+1],z=rest[j+2]
@@ -79,6 +88,9 @@ export function measureParts({rest,idx,ids,variant}){
     if(b)ranges[b-1]=null
     if(c)ranges[c-1]=null
   }
+  return dimensions(ranges,rest)
+}
+function dimensions(ranges,rest,named=false){
   for(const [slot,range] of ranges.entries()){
     if(!range)continue
     const {low,high}=range
@@ -90,7 +102,7 @@ export function measureParts({rest,idx,ids,variant}){
       front=min(front,z);back=max(back,z)
     }
     const plate=slot===2
-    if(right-left<(plate?.48:.151)||top-bottom<.083||back-front<.014){
+    if(!named&&(right-left<(plate?.48:.151)||top-bottom<.083||back-front<.014)){
       ranges[slot]=null
       continue
     }

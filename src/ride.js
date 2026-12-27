@@ -2,6 +2,7 @@ import {nearestJoint} from './bays.js'
 import {newCasing,stepCasing} from './casing.js'
 import {shoulderContact} from './road-detail.js'
 import {resetRotors,resetWing} from './thermals.js'
+import {kitOf,vehicles} from './stable.js'
 import {bridges,clamp,mix,noise,ranges,smooth} from './route.js'
 
 const {abs,exp,max,min}=Math
@@ -14,7 +15,13 @@ const skimStart=[33,30.5,34]
 // is slightly different from the centre of mass used in the yaw equation.
 const patches=[
   [.842,-1.202,1.338], [.885,-1.317,1.453], [.823,-1.177,1.313]
-].map(([hub,f,r])=>({x:Math.fround(hub)+.034,f:Math.fround(f),r:Math.fround(r)}))
+].map(patch)
+function patch([hub,f,r]){return {x:Math.fround(hub)+.034,f:Math.fround(f),r:Math.fround(r)}}
+for(let i=0;i<3;i++){patches[i+3]=patches[i];skimStart[i+3]=skimStart[i]}
+for(const v of vehicles.values()){
+  patches[v.id]=patch(v.hub)
+  skimStart[v.id]=v.bike?35:skimStart[v.kit]
+}
 
 function wheel(x,z){
   return {x,z,d:0,l:0,load:0,grip:1,shoulder:0,paint:0,puddle:0,film:0,

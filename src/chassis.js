@@ -1,4 +1,4 @@
-import {lineup} from './motor.js'
+import {lineup,vehicles} from './stable.js'
 import {resetRide,sampleRide} from './ride.js'
 import {stepAero,stepBrakes} from './thermals.js'
 import {bank,clamp,curve,grade,heading,mix,smooth,tunnelShade,LENGTH} from './route.js'
@@ -22,8 +22,12 @@ export const setup=[
     corner:10.1,aero:.000089,delivery:.235,spring:.873,brakes:.646,lock:.524,boost:.941}
 ]
 
+// Ordinary traffic shares its donor's chassis, new vehicles bring theirs.
+for(let i=0;i<3;i++)setup[i+3]=setup[i]
+for(const v of vehicles.values())setup[v.id]=v.setup
+
 export function setRatio(s,snap){
-  const cfg=setup[s.carId]
+  const cfg=s.cfg??setup[s.carId]
   const gears=cfg.gears
   const speed=s.kmh
   let next=s.vel<-.08||s.reverseHold>.39?-1:clamp(s.gear,1,gears.length)
@@ -49,7 +53,7 @@ export function setRatio(s,snap){
   }
   if(next!==s.gear&&(snap||next===-1||s.gear===-1||s.shift<=0)){
     if(!snap&&speed>12&&next>0){
-      const length=next>s.gear?[.151,.092,.243][s.carId]:.126
+      const length=next>s.gear?(cfg.shift??[.151,.092,.243][s.carId]):.126
       s.shiftFrom=s.gear
       s.shift=s.shiftLength=length
       s.downshift=next<s.gear
@@ -163,7 +167,7 @@ export function resetChassis(s){
 // Relative yaw rotates the body from the centreline tangent. Turning on a
 // banked curve changes this tangent even with both wheels pointed straight.
 export function stepChassis(s,input,dt){
-  const cfg=setup[s.carId],car=lineup[s.carId]
+  const cfg=s.cfg??setup[s.carId],car=s.car??lineup[s.carId]
   const auto=s.autopilot,tour=s.assist==='tour'
   const pilot=auto||tour
   const hand=s.wrecked?0:clamp(+input.hand||0,0,1)
@@ -185,7 +189,7 @@ export function stepChassis(s,input,dt){
   s.normalG=damp(s.normalG,vertical,8,dt)
   s.lamps=tunnelShade(s.d)
   const wet=s.wetness*(1-.54*s.lamps)
-  const coefficient=car.grip*(1.274-.221*wet)*(pilot?1.065:1)
+  const coefficient=car.grip*(1.274-.221*wet)*(pilot?1.065:1)*(1+(cfg.stop?(cfg.stop-1)*.5*s.brake:0))
   stepAero(s,dt)
   const wingDown=s.ride.wingDownN/car.weight
   const g=GRAVITY*(s.normalG+cfg.aero*speed*speed)+wingDown
@@ -235,7 +239,7 @@ export function stepChassis(s,input,dt){
   // A tyre sliding broadside with almost no forward motion uses its
   // friction to arrest lateral slip even with the brakes fully applied.
   const rolling=abs(v)>.31?min(1,speed/(.64*abs(v))):1
-  const brakeDemand=brake*16.42*rolling
+  const brakeDemand=brake*16.42*(cfg.stop??1)*rolling
   const fBias=mix(cfg.brakes,weightF,.536)
   const stopF=brakeDemand*fBias*(1-ride.frontFade)
   const serviceR=brakeDemand*(1-fBias)*(1-ride.rearFade)
@@ -356,7 +360,7 @@ function spring(s,position,velocity,target,stiffness,halfDamping,rate,dt,lo,hi){
 }
 
 export function suspension(s,dt){
-  const cfg=setup[s.carId]
+  const cfg=s.cfg??setup[s.carId]
   const ride=s.ride,rate=cfg.spring
   const wingG=ride.wingDownN/(s.car.weight*GRAVITY)
   const pitch=clamp(s.ax*(cfg.height*.00621)+ride.pitch+.015*wingG,-.048,.033)

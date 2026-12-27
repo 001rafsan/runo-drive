@@ -11,8 +11,8 @@ export const cabins=[
   {rail:[.741,.345,1.199,.825],rake:[.667,1.057,1.826,2.046],helm:[.803,-.318,.321,10.8],rest:.093}
 ]
 
-export function attachCabin(params,id){
-  const {rail,rake,helm,rest}=cabins[id]
+export function attachCabin(params,id,panes){
+  const {helm,rest}=cabins[id],{rail,rake}=panes??cabins[id]
   const [y,z,angle,ratio]=helm
   params.cabinRail={value:new Vector4(...rail)}
   params.cabinRake={value:new Vector4(...rake)}

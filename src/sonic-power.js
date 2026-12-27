@@ -31,6 +31,39 @@ export function powerBank(rate){
       ducts:[2.207,3.785,6.472],modes:[92,156,262,407,637,997,1880],
       chamber:142,throat:557,flap:2810}
   ]
+  // The new garage. "base" picks the tract shape and cabin of one of the
+  // three engines above, everything else is the engine's own.
+  const ones=(n,f)=>Array.from({length:n},(_,i)=>f(i))
+  const wob=(i,a,s)=>Math.sin(i*2.399+s)*a
+  function more(voice,base,cyl,m){
+    models[voice]={base,
+      spacing:ones(cyl,()=>1),gain:ones(cyl,i=>1+wob(i,.12,voice)),
+      mountArm:ones(cyl,i=>(i%2?-1:1)*(.3+.75*i/cyl)),runner:ones(cyl,i=>wob(i,.11,1.7*voice)),...m}
+  }
+  more(6,0,16,{name:'W16',rpm:6900,scale:.545,lag:6.1,turbo:1.32,height:.36,mix:.86,rock:.16,torque:1.05,
+    teeth:[12,16,20,23,26,29,32],outlet:262,mount:104,ducts:[2.31,3.92,6.71],modes:[84,143,238,371,583,912,1760],
+    chamber:151,throat:640,flap:2650})
+  more(7,1,12,{name:'V12',rpm:9400,scale:.628,lag:16.5,turbo:0,height:.44,mix:.74,rock:.24,torque:1.21,
+    teeth:[12,16,19,23,26,29,31],outlet:508,mount:166,ducts:[1.322,2.184,4.213],modes:[156,262,418,640,921,1790,2980],
+    chamber:226,throat:1130,flap:4980})
+  more(8,0,4,{name:'25T',rpm:7200,scale:1.19,lag:8.2,turbo:1.02,height:.30,mix:.93,rock:.35,torque:1.12,
+    teeth:[13,18,22,26,29,32],outlet:301,mount:128,ducts:[1.923,3.424,5.612],modes:[104,181,297,468,716,1180,2140],
+    chamber:171,throat:731,flap:3150})
+  more(9,2,6,{name:'MK2',rpm:7400,scale:.985,lag:5.2,turbo:1.24,height:.32,mix:.95,rock:.19,torque:1.08,
+    teeth:[13,18,23,28,32],outlet:268,mount:112,ducts:[2.084,3.613,6.105],modes:[98,170,281,441,690,1085,2010],
+    chamber:149,throat:598,flap:2950})
+  more(10,1,4,{name:'I4',rpm:13500,scale:.79,lag:18,turbo:0,height:.34,mix:.95,rock:.28,torque:.92,
+    teeth:[14,18,22,25,28,30],outlet:590,mount:214,ducts:[1.052,1.724,3.018],modes:[208,349,556,852,1238,2180,3390],
+    chamber:288,throat:1420,flap:7200})
+  more(11,2,2,{name:'270T',rpm:7600,scale:1.47,lag:14,turbo:0,height:.30,mix:.9,rock:.62,torque:1.42,
+    spacing:[.75,1.25],teeth:[13,17,21,25,28,31],outlet:229,mount:92,ducts:[2.61,4.22,7.18],modes:[78,133,219,345,540,884,1640],
+    chamber:128,throat:512,flap:2400})
+  more(12,1,2,{name:'CP2',rpm:10400,scale:1.21,lag:16,turbo:0,height:.33,mix:.92,rock:.55,torque:1.36,
+    spacing:[.75,1.25],teeth:[13,17,21,25,28,30],outlet:402,mount:141,ducts:[1.61,2.72,4.73],modes:[120,204,331,522,803,1410,2510],
+    chamber:196,throat:905,flap:4300})
+  more(13,1,3,{name:'CP3',rpm:11400,scale:1.02,lag:16,turbo:0,height:.33,mix:.94,rock:.40,torque:1.2,
+    teeth:[13,17,21,25,28,30],outlet:455,mount:158,ducts:[1.41,2.36,4.12],modes:[150,255,410,642,966,1720,2860],
+    chamber:214,throat:1010,flap:4900})
   function tune(y,energy){
     let dc=0
     const n=y.length
@@ -107,7 +140,9 @@ export function powerBank(rate){
     }
     return {pipe:tune(pipe,.00101),edge:tune(edge,.000811),intake:tune(intake,.000638)}
   }
-  for(const [id,m] of models.entries()){
+  for(const [voice,m] of models.entries()){
+    if(!m)continue
+    const id=m.base??voice
     m.port=[response(m,-1,id),response(m,1,id)]
     m.near=Math.round(rate*(id===1?.000093:.000136))
     m.id=id

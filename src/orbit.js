@@ -33,7 +33,7 @@ export function orbitCamera(cam,s,carPosition,orbit){
   const vertical=portrait?clamp(1.19/aspect,1.56,3.3):orbit.shift?clamp(1.73/aspect,1,1.98):clamp(1.42/aspect,1,2.4)
   cam.fov=clamp(2*atan(tan(orbit.fov*PI/360)*scale*vertical)*180/PI,17,94)
   if(portrait)cam.setViewOffset(aspect,1,0,.303,aspect,1)
-  else if(orbit.shift)cam.setViewOffset(aspect,1,-orbit.shift*aspect*smooth(.65,1.24,aspect),0,aspect,1)
+  else if(orbit.shift||orbit.raise)cam.setViewOffset(aspect,1,-(orbit.shift||0)*aspect*smooth(.65,1.24,aspect),orbit.raise||0,aspect,1)
 }
 
 // Gesture deltas are incremental. Dropping one touch from a pinch therefore

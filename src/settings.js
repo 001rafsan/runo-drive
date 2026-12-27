@@ -2,83 +2,93 @@ import {icon} from './icons.js'
 import {clamp} from './route.js'
 
 export const touchLabels={
-  steering:['Slider','Buttons'],
+  steering:['Slider','Buttons','Tilt phone'],
+  sensitivity:['Calm','Standard','Quick'],
   reach:['Short','Standard','Long'],
   controlSize:['Small','Medium','Large'],
   contrast:['Subtle','Standard','Strong']
 }
+// key, title, Bengali title, what it does. "touch" and "keys" rows are only
+// listed on the devices that have them.
 export const groups=[
-  ['Video',[
-    ['quality','Graphics','Higher detail draws more distant trees, rocks and road furniture.'],
-    ['dynamic','Adaptive resolution','Adjust resolution while driving to keep the picture moving smoothly.'],
-    ['frameLimit','Frame limit','Display follows your screen’s refresh rate.'],
-    ['motion','Motion blur','Soften the road and scenery at speed.'],
-    ['fps','Show FPS','Display the average frame rate in the corner.'],
-    ['fullscreen','Fullscreen','Use the entire screen when supported by the browser.']
+  ['কন্ট্রোল','Controls',[
+    ['steering','Steering','স্টিয়ারিং','চাকা টেনে, বোতাম চেপে, নাকি ফোন কাত করে চালাবে।','touch'],
+    ['sensitivity','Sensitivity','কতটা সাড়া দেবে','শান্ত রাখলে গাড়ি আস্তে ঘোরে, দ্রুত রাখলে একটু ছোঁয়াতেই ঘোরে।'],
+    ['reach','Steering travel','কতটা ঘোরাতে হবে','ছোট রাখলে অল্প টানেই পুরো স্টিয়ারিং ঘুরে যায়।','touch'],
+    ['autogas','Automatic throttle','নিজে নিজে গতি','গতি নিজে থেকেই বাড়বে, তোমার কাজ শুধু স্টিয়ারিং আর ব্রেক।','touch'],
+    ['leftPedals','Pedal side','প্যাডেল কোন পাশে','বাঁহাতি হলে প্যাডেল বাম পাশে নিয়ে যাও।','touch'],
+    ['controlSize','Button size','বোতামের মাপ','আঙুলের মাপমতো বোতাম বড় বা ছোট করো।','touch'],
+    ['contrast','Button visibility','বোতাম কতটা দেখা যাবে','রাস্তার ওপর বোতাম কতটা স্পষ্ট হবে।','touch'],
+    ['assist','Handling','হ্যান্ডলিং','Tour গাড়িকে লাইনে রাখতে সাহায্য করে। Sport দিলে পেছনের চাকা বেশি স্লাইড করে।'],
+    ['gearbox','Transmission','গিয়ার','নিজে গিয়ার বদলাও, নাকি গাড়ি নিজেই বদলাক।'],
+    ['vibration','Controller vibration','গেমপ্যাডের কাঁপুনি','ধাক্কা আর স্টিয়ারিংয়ের চাপ গেমপ্যাডে টের পাবে।'],
+    ['keys','Keyboard keys','কীবোর্ডের বোতাম','কোন কী দিয়ে কী হবে, নিজের মতো বদলে নাও।','keys']
   ]],
-  ['Driving',[
-    ['assist','Handling','Tour helps you hold a line. Sport gives the rear wheels more freedom to slide.'],
-    ['gearbox','Transmission','Shift manually with paddles or let the gearbox choose.'],
-    ['traffic','Road traffic','Add passing cars and oncoming traffic in free drive.'],
-    ['rival','Time trial rival','Follow your best run or the reference car.'],
-    ['cinematic','Crash camera','Briefly slow down the view after a major collision.'],
-    ['vibration','Controller vibration','Feel steering load and impacts on supported controllers.']
+  ['গ্রাফিক্স','Graphics',[
+    ['quality','Graphics','গ্রাফিক্স','ফোন বা পিসি ধীর হলে Low, ভালো হলে High বা Ultra।'],
+    ['dynamic','Adaptive resolution','চলার সময় মসৃণ রাখা','চালানোর সময় ছবি যেন না আটকায়, সেজন্য রেজল্যুশন নিজে থেকে কমে-বাড়ে।'],
+    ['frameLimit','Frame limit','ফ্রেম সীমা','৩০ দিলে ব্যাটারি কম খরচ হয়। Display মানে স্ক্রিন যতটা পারে।'],
+    ['motion','Motion blur','গতির ঝাপসা ভাব','জোরে চললে রাস্তা আর দৃশ্য একটু ঝাপসা হয়।'],
+    ['fps','Show FPS','FPS দেখাও','কোনায় ফ্রেম রেট দেখাবে।'],
+    ['fullscreen','Fullscreen','পুরো পর্দা','পুরো পর্দা জুড়ে খেলো।']
   ]],
-  ['View',[
-    ['camera','Camera','Choose where to sit. Cycle cameras while driving with C.'],
-    ['hands','Driver gloves','Show the driver’s hands in the cockpit.'],
-    ['sky','Lighting','Journey changes the sun as you drive the route.'],
-    ['weather','Weather','Rain changes visibility, track temperature and tyre grip.'],
-    ['layout','Instruments','Minimal removes the route map and tachometer.'],
-    ['imperial','Speed & distance','Use miles and mph or kilometres and km/h.']
+  ['দৃশ্য','View',[
+    ['camera','Camera','ক্যামেরা','কোথা থেকে দেখবে। চালাতে চালাতে C চাপলেও বদলায়।'],
+    ['weather','Weather','আবহাওয়া','বৃষ্টি হলে রাস্তা পিছলা হয়, দূরের দৃশ্য ঝাপসা হয়।'],
+    ['sky','Lighting','আলো','Journey দিলে চলতে চলতে সূর্যের আলো বদলায়।'],
+    ['imperial','Speed & distance','গতি ও দূরত্ব','কিলোমিটার, নাকি মাইল।'],
+    ['layout','Instruments','মিটার','Minimal দিলে ম্যাপ আর ট্যাকোমিটার থাকে না।'],
+    ['hands','Driver gloves','চালকের হাত','গাড়ির ভেতরের ক্যামেরায় হাত দেখা যাবে।'],
+    ['cinematic','Crash camera','ধাক্কার ক্যামেরা','বড় ধাক্কা লাগলে মুহূর্তটা ধীরে দেখায়।']
   ]],
-  ['Audio',[
-    ['muted','Sound','Mute or restore the entire mix.'],
-    ['sfx','Engine & road','Adjust the engine, traffic, weather and impact sounds.'],
-    ['music','Music','Set the volume of the in-car soundtrack.'],
-    ['track','Track','Press N while driving to switch tracks.']
+  ['রাস্তা','Road',[
+    ['traffic','Road traffic','রাস্তার গাড়ি','ফ্রি ড্রাইভে সামনে-পেছনে অন্য গাড়ি চলবে।'],
+    ['rival','Time trial rival','টাইম ট্রায়ালের সঙ্গী','নিজের সেরা দৌড় বা একটা নির্দিষ্ট গাড়ির সাথে পাল্লা।'],
   ]],
-  ['Touch',[
-    ['steering','Steering','Slide to steer precisely, or hold the left and right buttons.'],
-    ['reach','Steering travel','Short needs less thumb movement to reach full lock.'],
-    ['leftPedals','Pedal side','Swap steering and pedals for left-handed driving.'],
-    ['controlSize','Control size','Choose touch targets that fit your hands.'],
-    ['contrast','Visibility','Set the contrast of the controls over the road.']
+  ['শব্দ','Sound',[
+    ['muted','Sound','শব্দ','সব শব্দ বন্ধ বা চালু।'],
+    ['sfx','Engine & road','ইঞ্জিন আর রাস্তা','ইঞ্জিন, অন্য গাড়ি, বৃষ্টি আর ধাক্কার শব্দ।'],
+    ['music','Music','গান','গাড়ির ভেতরের গান।'],
+    ['track','Track','কোন গান','চালানোর সময় N চাপলেও গান বদলায়।']
   ]]
 ]
+export const visibleGroups=()=>groups.map((_,i)=>i)
 export function lockReason(app,key){
   const s=app.state,event=s.racing||s.competing
   if(s.pair&&['weather','sky'].includes(key))return 'Set by host'
   if(s.pair&&['traffic','rival','cinematic'].includes(key))return 'Private drive'
   if(event&&['traffic','cinematic'].includes(key)||s.competing&&key==='rival')return s.racing?'Off in trial':'Off in race'
   if(key==='cinematic'&&app.reducedMotion.matches)return 'Reduced motion'
-  if(key==='reach'&&app.prefs.steering===1)return 'Slider only'
+  if(key==='reach'&&app.prefs.steering===1)return 'Slider and tilt'
   if(key==='fullscreen'&&document.fullscreenEnabled===false)return 'Unavailable'
   return ''
 }
 export function preferenceRows(app,labels,group){
-  const p=app.prefs
-  const tabs='<div class="settingTabs" role="group" aria-label="Settings categories">'+
-    groups.map(([title],i)=>'<button data-action="tab-'+i+'" aria-pressed="'+(i===group)+'">'+title+'</button>').join('')+'</div>'
-  const items=groups[group][1].map(([key,title,help])=>{
+  const p=app.prefs,touch=matchMedia('(pointer:coarse)').matches
+  const tabs='<div class="line settingTabs" data-line role="group" aria-label="Settings categories">'+
+    groups.map(([bn,title],i)=>'<button class="item tab" data-action="tab-'+i+'" aria-pressed="'+(i===group)+'"><b>'+bn+'</b><small>'+title+'</small></button>').join('')+'</div>'
+  const items=groups[group][2].filter(v=>!v[4]||v[4]===(touch?'touch':'keys')).map(([key,title,bn])=>{
+    const name='<span>'+bn+'<small>'+title+'</small></span>'
+    if(key==='keys')return '<button class="item row" data-action="controls">'+name+'<span class="end">'+icon('controls',18)+icon('arrow',15)+'</span></button>'
     const action='set-'+key
     const blocked=lockReason(app,key)
     let control,extra=''
     if(blocked)control='<span class="disabledReason">'+blocked+'</span>'
     else if(key==='sfx'||key==='music'){
       const percent=Math.round(100*p[key])
-      return '<label class="row soundLevel" data-action="'+action+'"><span>'+title+'</span><input aria-label="'+title+'" type="range" min="0" max="100" step="1" value="'+percent+'" style="--volume:'+percent+'%"><output>'+percent+'%</output></label>'
+      return '<label class="item row soundLevel" data-adjust data-action="'+action+'">'+name+'<input aria-label="'+title+'" type="range" min="0" max="100" step="1" value="'+percent+'" style="--volume:'+percent+'%"><output>'+percent+'%</output></label>'
     }else if(key in labels||key==='imperial'||key==='leftPedals'){
       const value=key==='imperial'?p.imperial?'mph':'km/h':key==='leftPedals'?p.leftPedals?'Left':'Right':labels[key][p[key]]
       control='<span class="end options">'+icon('minus',18)+'<b>'+value+'</b>'+icon('plus',18)+'</span>'
+      extra=' data-adjust'
     }else{
       const on=key==='muted'?!p.muted:key==='fullscreen'?!!document.fullscreenElement:!!p[key]
       control='<span class="switch" aria-hidden="true"></span>'
       extra=' role="switch" aria-checked="'+on+'"'
     }
-    return '<button class="row" data-action="'+action+'"'+extra+(blocked?' aria-disabled="true"':'')+'><span>'+title+'</span>'+control+'</button>'
+    return '<button class="item row" data-action="'+action+'"'+extra+(blocked?' aria-disabled="true"':'')+'>'+name+control+'</button>'
   })
-  return tabs+'<nav class="setList" aria-label="'+groups[group][0]+'">'+items.join('')+'</nav><p class="optionHelp"></p>'
+  return tabs+'<div class="setList">'+items.join('')+'</div><p class="optionHelp">'+(groups[group][2].find(v=>!v[4]||v[4]===(touch?'touch':'keys'))?.[3]||'')+'</p>'
 }
 export function adjustVolume(menu,target,commit){
   const row=target.closest('.soundLevel')

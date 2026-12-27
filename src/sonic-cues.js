@@ -40,6 +40,8 @@ const chimePartials=[
 
 // Tiny, one-shot Web Audio voices. All source nodes get explicit stop
 // times. Keep a hard cap even if several impacts arrive in one video frame.
+// Gear change character by engine voice: 0 smooth, 1 single clutch, 2 lever.
+const shiftKit=[0,1,2,0,0,2,0,1,0,2,1,2,1,1]
 export class AcousticCues{
   constructor(ac,world,ui){
     this.ac=ac
@@ -215,7 +217,7 @@ export class AcousticCues{
     }
   }
   shift(delta,p){
-    const up=delta>0,id=p[29]
+    const up=delta>0,id=shiftKit[p[29]]??p[29]
     const len=up?[.151,.092,.243][id]:.126
     const load=.36+.26*p[1]+.316*p[2]+.155*p[3]
     const pitch=(id===2?.883:id===1?1.124:1)*(.957+.087*this.rng())
@@ -272,7 +274,7 @@ export class AcousticCues{
     const compression=clamp(Math.sqrt(plastic/154000),0,1)
     const force=(.08+.624*f+.296*compression)*(1-.37*shear)
     const rail=!data.traffic&&railAt(state.d??0,side)
-    const pitch=(.926+r()*.154)*(state.packet[29]===2?1.096:1)
+    const pitch=(.926+r()*.154)*((shiftKit[state.packet[29]]??state.packet[29])===2?1.096:1)
     const panel=(.912+.149*r())*(1-.114*abs(nz))
     const late=.008+r()*.025
     // contactFrame is shared with body damage. Only normal compression
@@ -447,7 +449,7 @@ export class AcousticCues{
     const span=ranges(s.d,bridges,11)
     const speed=abs(s.vel)
     if(!span||speed<1.6||prev==null||abs(s.d-prev)>14)return
-    const cfg=setup[s.carId]
+    const cfg=s.cfg??setup[s.carId]
     const pos=cfg.wb*(1-cfg.front)
     const wheels=s.ride?.wheels
     for(let i=0;i<2;i++){

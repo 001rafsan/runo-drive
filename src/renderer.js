@@ -22,7 +22,8 @@ import {surfaceMaterials} from './surface.js'
 import {Landscape} from './landscape.js'
 import {corridor} from './road.js'
 import {RoadBands} from './road-bands.js'
-import {vehicleData,Motor,lineup} from './motor.js'
+import {vehicleData,Motor,lineup,factoryLook} from './motor.js'
+import {isBike} from './stable.js'
 import {ContactTrails} from './contact-trails.js'
 import {Leaves} from './leaves.js'
 import {Rainfall} from './weather.js'
@@ -76,6 +77,7 @@ function release(g){
   g.removeFromParent()
   g.traverse(o=>{if(o.userData.own)o.geometry.dispose()})
 }
+const modelKey=(id,look,style)=>id<6&&!style?String(id):id+'/'+look+'/'+style
 export class Renderer {
   constructor(canvas,report){
     this.canvas=canvas
@@ -119,7 +121,8 @@ export class Renderer {
     this.position=0
     this.lens=new PhotoLens()
   }
-  async prepare(index=0,redraw){
+  async prepare(index=0,redraw,first={}){
+    const start=this.first={id:0,look:factoryLook,style:0,...first}
     this.handheld=handheld(globalThis.matchMedia?.('(pointer:coarse)').matches,this.canvas.clientWidth,this.canvas.clientHeight)
     const images=this.images=new SurfaceImages(this.handheld,index,this.r.capabilities.maxTextureSize,redraw)
     this.landscape=new Landscape()
@@ -128,7 +131,7 @@ export class Renderer {
     const notify=()=>this.report?.(++count/(surfaceFiles.length+26))
     const [maps,data,habitat,lite,loam,windTable]=await Promise.all([
       fetchMaps([...surfaceFiles,'botany.webp'],notify,images),
-      vehicleData(0).then(v=>{notify();return v}),habitatData(),
+      vehicleData(start.id,false,start.look,start.style).then(v=>{notify();return v}),habitatData(),
       fetchFleet(vehicleData),boscoData().then(t=>{notify();return t}),ondaData().then(t=>{notify();return t})
     ])
     maps.bosco={value:loam}
@@ -137,7 +140,7 @@ export class Renderer {
     this.rival=new Rival(this.scene,lite)
     this.trafficPool=new Map()
     this.localCars=[]
-    this.standby=lite.map(()=>[])
+    this.standby=new Map()
     this.trafficLookup=t=>this.trafficPool.get(t)
     maps.signs={value:signage()}
     this.preloadMaps=Object.keys(maps)
@@ -203,26 +206,43 @@ export class Renderer {
     this.u.probe.value=this.cubeTarget.texture
     this.cubeCam.layers.enable(1)
     this.cubeCam.layers.enable(3)
-    this.data[0]=data
-    await this.changeCar(0)
+    this.data[modelKey(start.id,start.look,start.style)]=data
+    await this.changeCar(start.id,start.tint,start.look,start.style)
     this.setupPost()
     this.resize()
     this.stream(0,true)
     notify()
   }
-  model(id){
-    if(this.data[id])return Promise.resolve(this.data[id])
-    if(!this.models.has(id))this.models.set(id,vehicleData(id).then(model=>this.data[id]=model)
-      .finally(()=>this.models.delete(id)))
-    return this.models.get(id)
+  model(id,look=factoryLook,style=0){
+    const key=modelKey(id,look,style)
+    if(this.data[key])return Promise.resolve(this.data[key])
+    if(!this.models.has(key))this.models.set(key,vehicleData(id,false,look,style).then(model=>this.data[key]=model)
+      .finally(()=>this.models.delete(key)))
+    return this.models.get(key)
   }
-  async changeCar(id,tint=lineup[id].tint){
-    if(!this.data[id])await this.model(id)
-    prepareCoachView(this.data[id])
+  // The small models of rarer cars arrive with the race or the friend
+  // that needs them, not with the first load.
+  lite(id){
+    if(this.trafficData[id])return Promise.resolve(this.trafficData[id])
+    const key='lite/'+id
+    if(!this.models.has(key))this.models.set(key,vehicleData(id,true).then(model=>this.trafficData[id]=model)
+      .finally(()=>this.models.delete(key)))
+    return this.models.get(key)
+  }
+  fleet(ids){return Promise.all(ids.map(id=>this.lite(id)))}
+  shelve(car){
+    const {variant}=car.data
+    if(!this.standby.has(variant))this.standby.set(variant,[])
+    this.standby.get(variant).push(car)
+  }
+  async changeCar(id,tint=lineup[id].tint,look=factoryLook,style=0){
+    const key=modelKey(id,look,style)
+    const [data]=await Promise.all([this.model(id,look,style),this.lite(id)])
+    prepareCoachView(data)
     this.crashes?.reset()
     this.cockpit?.repair?.()
     if(this.car){
-      this.crashes?.prepareBodies?.([this.data[id]])
+      this.crashes?.prepareBodies?.([data])
       this.car.removeFromParent()
       this.reflector.removeFromParent()
     }
@@ -230,9 +250,9 @@ export class Renderer {
     // full paint program used to make the driver relink the whole glass
     // and wheel shader during the first frame of every garage change.
     // CrashFX still owns and detaches the per-run deformed shell.
-    let pair=this.garage.get(id)
+    let pair=this.garage.get(key)
     if(!pair){
-      const car=new Motor(this.data[id],this.u,common,tint,this.data[0])
+      const car=new Motor(data,this.u,common,tint)
       car.traverse(o=>o.layers.set(2))
       car.renderOrder=-40
       // Match the exact shell projection, but run no paint, light or
@@ -253,7 +273,17 @@ export class Renderer {
       reflector.traverse(o=>o.layers.set(8))
       reflector.renderOrder=-38
       pair={car,reflector}
-      this.garage.set(id,pair)
+    }
+    this.garage.delete(key)
+    this.garage.set(key,pair)
+    if(this.garage.size>4){
+      const [old,{car,reflector}]=this.garage.entries().next().value
+      this.garage.delete(old)
+      delete this.data[old]
+      for(const mesh of [car.shell,...car.rims,reflector.shell])if(mesh!==pair.car.shell)mesh.material.dispose()
+      if(![...this.partners.values()].some(p=>p.data===car.data)){
+        car.data.body.dispose();car.data.wheel.dispose()
+      }
     }
     this.car=pair.car
     this.reflector=pair.reflector
@@ -375,21 +405,26 @@ export class Renderer {
   // local car. Both can select the same model: their paint, wheel frames,
   // glass and damage must still be independent. Reuse prepared geometry.
   partner(t){
-    const id=t.id
-    if(!this.data[id]){
+    // Only the first friend gets the full bodywork. With three or more on
+    // the road, or on a handheld, everybody uses the light models.
+    const id=t.id,look=t.look??factoryLook,style=t.wheels??0
+    if(t.light||this.handheld)return null
+    const data=this.data[modelKey(id,look,style)]
+    if(!data){
       if(!t.requested){
         t.requested=true
-        this.model(id).catch(()=>{}) // retain the small model on a failed transfer
+        this.model(id,look,style).catch(()=>{}) // retain the small model on a failed transfer
       }
       return null
     }
-    if(!this.partners.has(id)){
+    const key=(t.seat??0)+'/'+modelKey(id,look,style)
+    if(!this.partners.has(key)){
       const own={...this.u,playerPos:{value:new V()},playerDir:{value:new V(0,0,-1)},odometer:{value:t.d}}
-      const car=new Motor(this.data[id],own,common,t.tint,this.data[0])
+      const car=new Motor(data,own,common,t.tint)
       car.params.surfaceTag.value=.78
-      this.partners.set(id,car)
+      this.partners.set(key,car)
     }
-    return this.partners.get(id)
+    return this.partners.get(key)
   }
   updateTraffic(s,orbit,shutter=false){
     const cars=this.trafficPool,lights=this.u.cars.value,axes=this.u.axes.value
@@ -397,7 +432,7 @@ export class Renderer {
     const back=this.look.enabled||this.incident?278:this.camIndex===4?146:26
     const visible=t=>t.active&&Math.abs(t.d-s.d)<278&&(t.d>s.d-back||orbit)
     for(const [t,car] of cars)if(!visible(t)||!list.includes(t)){
-      if(car.data.lite)this.standby[car.data.variant??t.id].push(car)
+      if(car.data.lite)this.shelve(car)
       car.removeFromParent()
       cars.delete(t)
     }
@@ -408,12 +443,13 @@ export class Renderer {
       const partner=t.remote?this.partner(t):null
       if(partner&&car?.data.lite&&!car.panelDamage){
         car.removeFromParent()
-        this.standby[t.id].push(car)
+        this.shelve(car)
         car=null
       }
       if(!car){
         const index=fleetKey(t)
-        car=partner||this.standby[index].pop()||new Motor(this.trafficData[index],this.u,common,t.tint)
+        if(!partner&&!this.trafficData[index]){this.lite(index).catch(()=>{});continue}
+        car=partner||this.standby.get(index)?.pop()||new Motor(this.trafficData[index],this.u,common,t.tint)
         car.setPaint(t.tint)
         car.traverse(o=>o.layers.set(5))
         this.scene.add(car)

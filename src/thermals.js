@@ -1,4 +1,5 @@
 import {altitude,clamp,mix,smooth,tunnelShade} from './route.js'
+import {vehicles} from './stable.js'
 
 const {abs,exp,max}=Math
 
@@ -11,6 +12,8 @@ export const brakeSets=[
   {front:5090,rear:4550,skin:.167,link:316,duct:1.26,area:.091,soft:527,hot:799,loss:.43},
   {front:3220,rear:2900,skin:.132,link:172,duct:.81,area:.061,soft:395,hot:623,loss:.533}
 ]
+for(let i=0;i<3;i++)brakeSets[i+3]=brakeSets[i]
+for(const v of vehicles.values())brakeSets[v.id]=v.discs??brakeSets[v.kit]
 
 function ambient(s,height,shade){
   // Cool the air with elevation, rain, cloud cover and tunnel shade.

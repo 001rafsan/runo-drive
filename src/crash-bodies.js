@@ -2,6 +2,7 @@ import {Quaternion,Vector3} from 'three'
 import {clamp} from './route.js'
 import {lineup} from './motor.js'
 import {setup} from './chassis.js'
+import {kitOf,vehicles} from './stable.js'
 import {skinFor,uncrumple} from './crash-skin.js'
 import {support,align} from './debris.js'
 
@@ -21,10 +22,14 @@ const cabins=[
   {roof:1.647,lip:.891,glass:-1.19,cowl:1.083,start:-.235,end:1.73,hatch:1.017,shoulder:3.52},
   {roof:1.742,lip:.873,glass:-1.69,cowl:1.066,start:-.51,end:2.035,hatch:.983,shoulder:4.87}
 ]
-const hulls=Array.from({length:6},(_,index)=>{
-  const id=index%3,{nose,tail}=setup[id]
+for(const v of vehicles.values()){
+  const [roof,lip,glass,cowl,start,end,hatch,shoulder,sill]=v.cap
+  cabins[v.id-3]={roof,lip,glass,cowl,start,end,hatch,shoulder,sill}
+}
+const hulls=Array.from({length:cabins.length+3},(_,index)=>{
+  const id=kitOf(index),{nose,tail}=setup[index]
   const cabin=cabins[index-3]
-  const width=lineup[id].edge-.011,roof=cabin?.roof??[1.313,1.251,1.274][id]
+  const width=lineup[index].edge-.011,roof=cabin?.roof??[1.313,1.251,1.274][id]
   const shoulder=[.178,.137,.091][id]
   const planes=[]
   function plane(x,y,z,d){
@@ -54,7 +59,7 @@ const hulls=Array.from({length:6},(_,index)=>{
     clip(s,0,0,width)
     clip(s,0,-shoulder/.298,width+shoulder*((nose-.028)/.298-1))
     clip(s,0,shoulder/.232,width+shoulder*((tail-.018)/.232-1))
-    clip(pillar*s,1,0,(cabin?1.025:.785)+width*pillar)
+    clip(pillar*s,1,0,(cabin?.sill??(cabin?1.025:.785))+width*pillar)
   }
   return {planes,roof}
 })

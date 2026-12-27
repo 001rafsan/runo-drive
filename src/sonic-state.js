@@ -1,5 +1,6 @@
 import {binary} from './asset.js'
 import {setup} from './chassis.js'
+import {voiceOf,isBike} from './stable.js'
 import {advanceWiper} from './cockpit-weather.js'
 import {Roadside} from './sonic-sites.js'
 import {altitude,bank,blend,bridges,clamp,forests,mix,noise,smooth,terrainHeight,towns,tunnelShade} from './route.js'
@@ -13,7 +14,8 @@ const commuter=[
   {redline:6040,gears:[48,77,116,156,213,263]},
   {redline:4680,gears:[36,63,97,135,174,208]}
 ]
-const cylinders=[6,10,6,4,6,4]
+// Firings per engine cycle, by engine voice (see voiceOf in stable.js).
+const firings=[6,10,6,4,6,4,16,12,4,6,4,2,2,3]
 const listenerGain=[1,.872,.823,.72,.92]
 // Basins are set back from the chapels and clock towers in villages.js.
 const basins=[[3356.438,1],[8208.227,-1],[10912.227,1],[21768.438,-1]]
@@ -142,7 +144,7 @@ export class SonicState{
     const speed=clamp(vel/65,0,1.44)
     const back=s.gear<0
     const fraction=s.shiftLength>0?s.shift/s.shiftLength:0
-    const cfg=setup[s.carId]
+    const cfg=s.cfg??setup[s.carId]
     p[0]=clamp(s.rpm,600,cfg.redline+200)
     p[1]=back?(s.reverseHold>.39?s.brake:0):s.throttle
     p[2]=s.driveLoad
@@ -185,7 +187,7 @@ export class SonicState{
     }
     const film=min(1.07,speed*1.7)
     p[20]=spray*film
-    p[29]=s.carId
+    p[29]=voiceOf(s.carId)
     p[30]=bias*film
     p[31]=planted?w[1].load+w[3].load-w[0].load-w[2].load:clamp(-s.ay*.054,-.67,.67)
     p[32]=clamp(abs(s.heaveRate)*2.1+abs(s.rollRate)*.24+abs(s.pitchRate)*.33+abs(1-s.normalG)*.67,0,1)
@@ -282,7 +284,7 @@ export class SonicState{
       const rush=clamp(hypot(vz-forward,vx-s.lat)/85,0,1.56)
       const pan=clamp(sideways/(hypot(sideways,ahead*.32)+.826),-.86,.86)
       const id=t.variant??t.id
-      const local=id>2
+      const local=id>2&&id<6
       const gas=clamp(t.driveLoad??t.throttle??.16,0,1)
       let rpm=t.rpm
       if(!rpm){
@@ -300,10 +302,10 @@ export class SonicState{
       const falloff=(1-smooth(53,91,dist))/(1+(dist/6.56)**1.62)
       const tail=clamp(dz*inv*facing,-1,1)
       p[k]=(.288+.227*p[110]+.116*load+.21*rush)*falloff*(1+.133*tail)*(1-.19*cut)
-      p[k+1]=clamp(rpm,620,8900)*cylinders[id]/120*doppler
+      p[k+1]=clamp(rpm,620,isBike(id)?14500:9400)*(firings[voiceOf(id)]??6)/120*doppler
       p[k+2]=pan
       p[k+3]=.81*rush+.49*min(1.37,abs(t.speed)/65)
-      p[q]=id
+      p[q]=voiceOf(id)
       p[q+1]=load
       p[q+2]=max(t.slip||0,smooth(1.4,8,abs(drift)))
       if(facing>0&&dist<closest){closest=dist;this.nearest=pan}

@@ -164,7 +164,7 @@ export function attachFlex(car){
   if(car.updateFlex)return car.updateFlex
   const source=wheelShader(material.vertexShader)
   if(!source)return
-  const {lip,stroke,front}=casings[data.id]
+  const {stroke,front}=casings[data.id],lip=data.rim?data.rim[0]+.006:casings[data.id].lip
   const point=car.position.clone(),ground=new Float32Array(4)
   const patch=new Float32Array(4),spindle=new Float32Array(4),up=new Float32Array(3)
   material.vertexShader=source

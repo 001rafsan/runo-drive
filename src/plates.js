@@ -2,17 +2,17 @@
 // full-screen textures. The game starts the instant WebGL is ready.
 import {asset} from './asset.js'
 export const plates=[
-  [2,'RUNO Baaz R','Nildighi',.36],
-  [8,'RUNO Chita 6S','Nildighi',.42],
-  [5,'RUNO Chita 6S','Nildighi',.46],
-  [1,'RUNO Baaz R','Meghchura',.42],
-  [3,'RUNO Chita 6S','Shalban',.60],
-  [6,'RUNO Bijli 82','Lalpur',.45],
-  [7,'RUNO Baaz R','Shonar Tir',.42],
-  [4,'RUNO Bijli 82','Nildighi',.42],
-  [9,'RUNO Baaz R','Tarabati',.42]
+  [2,'Toofan V10','Nildighi',.36],
+  [8,'Shahin 16','Nildighi',.42],
+  [5,'Nagorik 25','Nildighi',.46],
+  [1,'Bajra V12','Meghchura',.42],
+  [3,'Samrat MK2','Shalban',.60],
+  [6,'Shahin GT-W','Lalpur',.45],
+  [7,'Baaz R','Shonar Tir',.42],
+  [4,'Samrat MK2','Nildighi',.42],
+  [9,'Toofan V10','Tarabati',.42]
 ]
-const key='runo-drive-plates'
+const key='rafsan-rider-plates'
 export function showPlates(loader){
   const frames=loader.querySelectorAll('.plate')
   const note=loader.querySelector('.photoNote')

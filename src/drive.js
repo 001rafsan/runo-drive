@@ -2,7 +2,7 @@ import {climate} from './climate.js'
 import {stepCoat} from './patina.js'
 import {RailHistory} from './rails.js'
 import {resetRide} from './ride.js'
-import {lineup} from './motor.js'
+import {lineup} from './stable.js'
 import {clamp,heading,stageAt,STAGE,LENGTH} from './route.js'
 import {setup,resetChassis,setRatio,stepChassis,suspension} from './chassis.js'
 import {barrierContact,vehicleContact,mechanicalDamage,WRECK_DELTA_V} from './contact.js'
@@ -79,8 +79,10 @@ export class Drive {
     this.select(this.carId)
     this.updateTraffic(0)
   }
-  get car(){return lineup[this.carId]}
-  get maxRPM(){return setup[this.carId].redline}
+  // A tuned vehicle carries its own figures. Everybody else reads the list.
+  get car(){return this.tuned?.id===this.carId?this.tuned.car:lineup[this.carId]}
+  get cfg(){return this.tuned?.id===this.carId?this.tuned.cfg:setup[this.carId]}
+  get maxRPM(){return this.cfg.redline}
   get kmh(){return abs(this.vel)*3.6}
   get timing(){return this.runTime+this.penalty}
   get racing(){return this.mode==='trial'}
