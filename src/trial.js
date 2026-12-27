@@ -1,11 +1,13 @@
-import {LENGTH,clamp,mix} from './route.js'
+import {LENGTH,WIDE,clamp,mix} from './route.js'
+import {lineup} from './stable.js'
 import {binary} from './asset.js'
+import {land,own} from './lands/pick.js'
 
 // One personal best across all three cars. A 13 minute drive takes roughly
 // 150 KiB before base64 encoding. Long runs compact in place, keeping a hard
 // cap even when someone leaves their car parked with the timer running.
 const MAGIC=0x31524153,HEADER=16,SIZE=16,CAP=32768,STEP=1/12
-const storageKey='runo-drive-meghpahar-ghost-1'
+const storageKey=own('runo-drive-meghpahar-ghost-1')
 function hash(view){
   const u=new Uint8Array(view.buffer,view.byteOffset,view.byteLength)
   let h=0x811c9dc5
@@ -88,7 +90,7 @@ export class GhostLine{
     const n=this.n=v.getUint32(4,true)
     this.id=v.getUint8(14)
     if(v.getUint32(0,true)!==MAGIC||v.getUint16(12,true)!==LENGTH||n<2||n>CAP||
-       n*SIZE+HEADER!==v.byteLength||this.id>2||hash(v)!==v.getUint32(8,true))throw Error('Incompatible drive')
+       n*SIZE+HEADER!==v.byteLength||this.id>=lineup.length||hash(v)!==v.getUint32(8,true))throw Error('Incompatible drive')
     // Keep an index of the first frame to set each new distance record.
     // Even an accelerating car at the starting line gets a sub-frame split.
     this.gates=new Uint16Array(n)
@@ -96,7 +98,7 @@ export class GhostLine{
     let d=0,t=0,farthest=-1
     for(let i=0;i<n;i++){
       const mark=this.distance(i),stamp=this.clock(i)
-      if(mark>LENGTH||Math.abs(this.v.getInt16(HEADER+i*SIZE+7,true))>6400||
+      if(mark>LENGTH||Math.abs(this.v.getInt16(HEADER+i*SIZE+7,true))>6400+WIDE*1000||
         (i===0?(mark!==0||stamp!==0):stamp<=t))throw Error('Invalid drive sample')
       if(mark>farthest){
         this.gates[this.count++]=i
@@ -154,7 +156,8 @@ export class GhostLine{
 
 export class Trial{
   async prepare(expected,offline=false){
-    try{
+    // The reference lap was driven on Meghpahar.
+    if(!land)try{
       const data=await binary('./models/pace.bin')
       if(data.ok)this.pace=new GhostLine(new Uint8Array(await data.arrayBuffer()))
     }catch{ /* Timing is still available without a rival. */ }

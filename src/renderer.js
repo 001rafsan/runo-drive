@@ -54,7 +54,9 @@ import {loadStella} from './stella.js'
 import {loadFunivia} from './funivia.js'
 import {loadBridges} from './bridges.js'
 import {loadBasin} from './basin.js'
-import {CHUNK,roadPoint,heading,curve,grade,bank,clamp,smooth,blend,forests,mix} from './route.js'
+import {blank,boardImage,Scenery} from './lands/scenery.js'
+import {landMaterials} from './lands/look.js'
+import {land,CHUNK,roadPoint,heading,curve,grade,bank,clamp,smooth,blend,forests,mix} from './route.js'
 
 const V=T.Vector3, M=T.Matrix4
 const defaultViews=[
@@ -139,14 +141,17 @@ export class Renderer {
     let count=0
     const notify=()=>this.report?.(++count/(surfaceFiles.length+26))
     const [maps,data,habitat,lite,loam,windTable]=await Promise.all([
-      fetchMaps([...surfaceFiles,'botany.webp'],notify,images),
+      fetchMaps([...surfaceFiles.filter(n=>!land?.spare?.includes(n)),'botany.webp'],notify,images),
       vehicleData(start.id,false,start.look,start.style).then(v=>{notify();return v}),habitatData(),
       fetchFleet(vehicleData),boscoData().then(t=>{notify();return t}),ondaData().then(t=>{notify();return t})
     ])
+    // Rock faces and the ranges on the horizon are never seen on a plain.
+    if(land?.spare){maps.slate??={value:maps.schist.value};maps.aretes??={value:maps.schist.value}}
     maps.bosco={value:loam}
     maps.onda={value:windTable}
     this.trafficData=lite
     this.rival=new Rival(this.scene,lite)
+    this.rival.request=id=>this.lite(id).catch(()=>{})
     this.trafficPool=new Map()
     this.localCars=[]
     this.standby=new Map()
@@ -163,10 +168,13 @@ export class Renderer {
     this.precipitation=new Rainfall(this.scene,this.u)
     this.crashes=new CrashFX(this.scene,this.u)
     this.u.crashLight={value:this.crashes.heat}
-    const [villages,bridges,basin,cockpit,tunnels,funivia,stella,forte,wings,porto,ivy,sprigs,cascade,observatory,timing,understory,relief,strata,bankBeds,crinale,lampGlass,coast]=await Promise.all([
+    const [villages,bridges,basin,cockpit,tunnels,funivia,stella,forte,wings,porto,ivy,sprigs,cascade,observatory,timing,understory,relief,strata,bankBeds,crinale,lampGlass,coast]=await Promise.all((land?[
+      // The landmarks of the mountain stay at home, and off the network.
+      blank(),blank(),blank(),loadCockpit(this.u),...Array.from({length:12},blank),null,null,null,blank(),loadLampGlass(this.u),null
+    ]:[
       loadVillages(this.u,this.r,images),loadBridges(this.u,images),loadBasin(this.u),loadCockpit(this.u),
       loadTunnels(this.u,images),loadFunivia(this.u),loadStella(this.u,images),loadForte(this.u,images),loadWings(this.u),loadPorto(this.u),loadIvy(this.u),loadSprigs(this.u,habitat),loadCascata(this.u),loadObservatory(this.u),loadTiming(this.u),loadSottobosco(this.u),falesiaData(),pietraData(),argineData(),loadCrinale(this.u),loadLampGlass(this.u),readRiva()
-    ].map(pending=>Promise.resolve(pending).then(result=>{notify();return result})))
+    ]).map(pending=>Promise.resolve(pending).then(result=>{notify();return result})))
     this.crinale=crinale
     this.lampGlass=lampGlass
     this.scene.add(crinale.root,lampGlass.root)
@@ -190,13 +198,22 @@ export class Renderer {
     basin.crossings=bridges.root
     this.cockpit=cockpit
     this.scene.add(villages.root,bridges.root,basin.root,cockpit.root,tunnels.root,funivia.root,stella.root)
+    if(land){
+      const none=new T.DataTexture(new Uint8Array(4),1,1);none.needsUpdate=true
+      Object.assign(this.u,{boards:{value:await boardImage()},lagoMap:{value:none},lagoVP:{value:new M()}})
+    }
     this.materials=surfaceMaterials(this.u)
+    if(land){
+      Object.assign(this.materials,landMaterials(this.u))
+      this.scenery=new Scenery(this.u,this.materials)
+      this.scene.add(this.scenery.root)
+    }
     this.nature=new Nature(habitat,this.u,this.landscape,relief,strata,bankBeds)
     this.nature.view=this.view
     this.nature.density=this.view.density
     this.u.sight.value=this.view.sight
     this.landscape.configure(this.view)
-    this.riva=new Riva(habitat,this.u,coast)
+    this.riva=land?blank():new Riva(habitat,this.u,coast)
     this.scene.add(this.riva.root,this.nature.root,ivy.root,sprigs.root,cascade.root,understory.root)
     this.shadowCamera=new T.OrthographicCamera(-55,55,33,-33,1,238)
     this.sunCache=new SunCache()
@@ -665,6 +682,7 @@ export class Renderer {
     this.scene.updateMatrixWorld()
     const around=!!orbit||this.look.enabled||this.incident
     this.crinale.update(d,this.view,around)
+    this.scenery?.update(d,this.chunks,this.view,around,this.camera,this.force,s)
     this.bridges.update(d,this.view,around)
     this.tunnels.update(d,this.view,around)
     this.nature.populate(d,this.force,around,this.cockpit.root.visible,this.camera)

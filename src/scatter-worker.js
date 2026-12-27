@@ -21,7 +21,8 @@ if(typeof self!=='undefined')self.onmessage=({data:{kind,index}})=>{
   }else{
     const data=roadData(index*CHUNK)
     const buffers=[]
-    for(const {packet} of data)for(const value of Object.values(packet)){
+    for(const {packet} of data)if(ArrayBuffer.isView(packet))buffers.push(packet.buffer)
+    else for(const value of Object.values(packet)){
       if(ArrayBuffer.isView(value))buffers.push(value.buffer)
     }
     self.postMessage({kind,index,data},buffers)

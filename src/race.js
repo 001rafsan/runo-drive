@@ -2,7 +2,8 @@ import {climate} from './climate.js'
 import {damp,resetChassis,setRatio,stepChassis,suspension} from './chassis.js'
 import {barrierContact,vehicleContact} from './contact.js'
 import {lineup,paint} from './motor.js'
-import {LENGTH,clamp,curve,smooth} from './route.js'
+import {WIDE,LENGTH,clamp,curve,smooth} from './route.js'
+import {gridSlot,planRacer} from './lands/flow.js'
 import {isBike} from './stable.js'
 
 const {abs,cos,sin,max,min,sign,sqrt}=Math
@@ -56,6 +57,11 @@ class Opponent {
     this.side=i%2?1:-1
     this.l=this.targetLane=this.lane=this.side*1.67
     this.d=this.before=(2-(i>>1))*17.5
+    if(WIDE){
+      const slot=gridSlot(i)
+      this.l=this.targetLane=this.lane=this.start=slot.l
+      this.d=this.before=slot.d
+    }
     this.time=this.delay=this.travel=this.commit=0
     // Seconds held at a standstill, and how long to back away from it.
     this.held=this.backing=0
@@ -98,7 +104,7 @@ export function resetRace(s){
   const field=raceField(level,isBike(s.carId))
   const order=[]
   s.traffic=[]
-  s.l=1.67
+  s.l=WIDE?0:1.67
   for(let i=0;i<field.length;i++){
     const t=new Opponent(s,i,skill,field[i])
     s.traffic.push(t)
@@ -152,6 +158,7 @@ function openSide(s,t,side,gap,leader){
 function plan(s,t){
   const race=s.race,u=max(0,t.speed)
   const free=pace(t,race.skill)
+  if(WIDE)return planRacer(s,t,free)
   let target=free,side=t.side,leader=null,gap=Infinity,close=false
   for(const row of race.order){
     const b=row.car||s

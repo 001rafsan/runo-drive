@@ -1,9 +1,11 @@
+import {land} from './lands/pick.js'
+import {Toll} from './lands/toll.js'
 import {climate} from './climate.js'
 import {stepCoat} from './patina.js'
 import {RailHistory} from './rails.js'
 import {resetRide} from './ride.js'
 import {lineup} from './stable.js'
-import {clamp,heading,stageAt,STAGE,LENGTH} from './route.js'
+import {WIDE,clamp,heading,stageAt,STAGE,LENGTH} from './route.js'
 import {setup,resetChassis,setRatio,stepChassis,suspension} from './chassis.js'
 import {barrierContact,vehicleContact,mechanicalDamage,WRECK_DELTA_V} from './contact.js'
 import {resetTraffic,updateTraffic,cruiseControls} from './traffic.js'
@@ -70,12 +72,13 @@ export class Drive {
     const d=mode==='race'?0:clamp(distance,0,LENGTH)
     this.hitHistory.clear()
     this.rails=new RailHistory()
-    Object.assign(this,{mode,d,l:1.38,time:0,idle:0,penalty:0,runTime:0,peak:0,
+    Object.assign(this,{mode,d,l:WIDE?0:1.38,time:0,idle:0,penalty:0,runTime:0,peak:0,
       started:false,finished:false,sector:stageAt(d),entry:d,passes:0,
       sectorTimes:[],sectorPeaks:[],legPeak:0,lastGate:0,autopilot:false,valid:d===0,prevHeading:heading(d)})
     if(this.weather!=null)climate(this,this.weather,d)
     resetChassis(this)
     resetTraffic(this,d)
+    this.toll=land?.toll?new Toll():null
     this.select(this.carId)
     this.updateTraffic(0)
   }
@@ -95,7 +98,7 @@ export class Drive {
     this.penalty+=penalty
     // Search backwards, never skip metres of the timed course. Stay in
     // the forward lane and clear both wrecks and following traffic.
-    const l=this.pair?.host?-1.786:1.786
+    const l=WIDE?clamp(Math.round(this.l/3.2),-2,2)*3.2:this.pair?.host?-1.786:1.786
     let d=this.d
     for(let i=0;i<21;i++){
       const occupied=this.nearby.some(t=>{
@@ -252,6 +255,7 @@ export class Drive {
         if(this.race.player.finishTime!=null)break
       }
     }
+    this.toll?.step(this,this.event)
     if(this.weather!=null)climate(this,this.weather,this.d)
     stepCoat(this,dt)
     this.peak=max(this.peak,this.kmh)

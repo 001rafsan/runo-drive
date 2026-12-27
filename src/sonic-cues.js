@@ -2,7 +2,7 @@ import {makeContacts} from './sonic-foley.js'
 import {contactFrame} from './damage-core.js'
 import {crossing} from './bays.js'
 import {setup} from './chassis.js'
-import {bridges,clamp,random,ranges,smooth} from './route.js'
+import {land,bridges,clamp,random,ranges,smooth} from './route.js'
 import {railAt} from './sonic-state.js'
 
 const {abs,max,min}=Math
@@ -506,7 +506,7 @@ export class AcousticCues{
     volume.gain.setTargetAtTime(1/(1+(r/range)**1.57),now,.021)
   }
   bell(s){
-    if(this.ring)return
+    if(this.ring||land)return
     for(let i=0;i<bells.length;i++){
       const [d,side,note,repeat]=bells[i],gap=d-s.d
       if(i===this.clock||gap<0||gap>clamp(s.vel*1.18,21,85))continue

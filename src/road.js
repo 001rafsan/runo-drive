@@ -9,7 +9,9 @@ import {signAt} from './sign-sites.js'
 import {erect,finishKit} from './placards.js'
 import {cuts} from './scatter.js'
 import {tunnelLampColors} from './tunnels-light.js'
-import {CHUNK,LENGTH,STAGE,drift,RAIL,PAVE,sidePoint,groundPoint,roadPoint,bank,heading,curve,grade,tunnels,ranges,bridges,towns,noise,random,mix,smooth,clamp} from './route.js'
+import {landRoad} from './lands/build.js'
+import {worksMesh} from './lands/packet.js'
+import {land,CHUNK,LENGTH,STAGE,drift,RAIL,PAVE,sidePoint,groundPoint,roadPoint,bank,heading,curve,grade,tunnels,ranges,bridges,towns,noise,random,mix,smooth,clamp} from './route.js'
 
 const V=T.Vector3
 const zinc=[.302,.314,.322], black=[.071,.068,.064], concrete=[.507,.478,.421], dark=[.137,.148,.157]
@@ -87,7 +89,7 @@ function silhouettePost(b){
   // Back and side faces remain double sided from either direction.
   b.contour.push(j,j+1,j+3,j+1,j+2,j+3,j+4,j+5,j+7,j+5,j+6,j+7)
 }
-function guardrail(b,d,s){
+export function guardrail(b,d,s){
   const start=b.pos.length/3
   const x=s*RAIL
   const p=beamProfile
@@ -210,6 +212,7 @@ function joinBanks(packet,start,end){
 }
 
 export function roadData(start){
+  if(land)return landRoad(start)
   const end=start+CHUNK
   const data=[]
   const b=new Batch(),hill=new Batch(),road=new Batch(),sig=new Batch()
@@ -253,6 +256,8 @@ export function corridor(start,materials,data=roadData(start)){
   const g=new T.Group()
   g.name='Strada • '+start+' m'
   for(const {name,packet} of data){
+    if(name==='props'){g.userData.props=packet;continue}
+    if(name==='works'){g.add(worksMesh(packet,materials.works));continue}
     const geometry=new T.BufferGeometry()
     for(const key of ['position','normal','uv','tone']){
       if(packet[key])geometry.setAttribute(key,new T.BufferAttribute(packet[key],key==='uv'?2:3))

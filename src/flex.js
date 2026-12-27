@@ -1,4 +1,5 @@
-import {roadPoint} from './route.js'
+import {roadPoint,roadCuts} from './route.js'
+const halfCuts=roadCuts.filter(v=>v>=0)
 
 // The STR1 wheel radius is the loaded rolling radius. The two dimensions
 // below are the lip of the forging in coachwork.py and the free tread above
@@ -147,9 +148,10 @@ function wheelShader(source){
 // The nominal 9 mm gap is the placement offset in renderer.updateCar.
 function floorAt(w,origin,up,travel,point){
   if(!w||!Number.isFinite(w.d)||!Number.isFinite(w.l))return .009
-  const x=Math.min(Math.abs(w.l),4.585)
-  const a=x<2.36?0:x<3.96?2.36:3.96
-  const b=x<2.36?2.36:x<3.96?3.96:4.585
+  const x=Math.min(Math.abs(w.l),halfCuts.at(-1))
+  let i=1
+  while(i<halfCuts.length-1&&x>=halfCuts[i])i++
+  const a=halfCuts[i-1],b=halfCuts[i]
   roadPoint(w.d,w.l,-.00117*(x*(a+b)-a*b),point).sub(origin)
   // Ignore contact data from before a teleport. Limit casing travel
   // when a projecting verge or a sideways slide puts a wheel off deck.

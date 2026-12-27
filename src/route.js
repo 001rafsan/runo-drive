@@ -1,9 +1,17 @@
 import {Vector3, MathUtils} from 'three'
+import {land} from './lands/pick.js'
+import {landPath,landGround} from './lands/course.js'
+export {land}
 export const {clamp,lerp}=MathUtils
 export const mix=lerp
 export const TAU=Math.PI*2
-export const LENGTH=24000, STAGE=4000, CHUNK=80, PAVE=4.25, RAIL=4.68
-export const sections=[
+// Every road is 24 km in six stages. The other lands have five lanes in one
+// direction, so everything tied to the kerb moves out by WIDE.
+export const LENGTH=24000, STAGE=4000, CHUNK=80
+export const WIDE=land?.wide??0, PAVE=4.25+WIDE, RAIL=4.68+WIDE
+// Lateral vertices of the asphalt, shared by the mesh, tyres and leaves.
+export const roadCuts=WIDE?[-8.835,-8.21,-6.61,-4.4,-2.2,0,2.2,4.4,6.61,8.21,8.835]:[-4.585,-3.96,-2.36,0,2.36,3.96,4.585]
+export const sections=land?.sections??[
   {name:'Nildighi',label:'Lakeside',start:0},
   {name:'Shalban',label:'Old forest',start:4000},
   {name:'Lalpur',label:'The villages',start:8000},
@@ -11,13 +19,13 @@ export const sections=[
   {name:'Meghchura',label:'Mountain pass',start:16000},
   {name:'Shonar Tir',label:'Sunset coast',start:20000}
 ]
-export const finishName='Tarabati'
-export const roadName='Meghpahar'
-export const tunnels=[[1472,1648],[5352,5512],[7112,7352],[10400,10560],[12912,13128],[14800,14944],[16312,16720],[19040,19144],[21136,21336],[22960,23152]]
-export const bridges=[[712,1032],[2896,3128],[5896,6080],[8936,9312],[11304,11576],[14104,14456],[17832,18144],[19712,19928],[20600,20976],[22520,22704],[23592,23792]]
-export const towns=[[2096,2392],[3248,3520],[7792,8544],[9632,9920],[10720,11112],[12128,12400],[15304,15648],[18640,18840],[21456,21920],[23232,23472]]
-export const creeks=[[3720,4676],[4968,5264]]
-export const forests=[[185,593],[1100,1440],[1730,1920],[2512,2776],[3696,5312],[5528,5856],[6224,7056],[7384,7624],[9440,9592],[11592,11960],[12600,12880],[13296,13904],[15016,15208],[15920,16200],[18360,18592],[19360,19648],[22064,22416]]
+export const finishName=land?.finish??'Tarabati'
+export const roadName=land?.road??'Meghpahar'
+export const tunnels=land?land.tunnels??[]:[[1472,1648],[5352,5512],[7112,7352],[10400,10560],[12912,13128],[14800,14944],[16312,16720],[19040,19144],[21136,21336],[22960,23152]]
+export const bridges=land?land.bridges??[]:[[712,1032],[2896,3128],[5896,6080],[8936,9312],[11304,11576],[14104,14456],[17832,18144],[19712,19928],[20600,20976],[22520,22704],[23592,23792]]
+export const towns=land?land.towns??[]:[[2096,2392],[3248,3520],[7792,8544],[9632,9920],[10720,11112],[12128,12400],[15304,15648],[18640,18840],[21456,21920],[23232,23472]]
+export const creeks=land?land.creeks??[]:[[3720,4676],[4968,5264]]
+export const forests=land?land.forests??[]:[[185,593],[1100,1440],[1730,1920],[2512,2776],[3696,5312],[5528,5856],[6224,7056],[7384,7624],[9440,9592],[11592,11960],[12600,12880],[13296,13904],[15016,15208],[15920,16200],[18360,18592],[19360,19648],[22064,22416]]
 export const ranges=(d,arr,pad=0)=>{
   for(let i=0;i<arr.length;i++){
     const a=arr[i]
@@ -76,6 +84,7 @@ function sampleSpline(points,d,i){
 }
 const initHeading=[[-1700,0],[-440,.13],[-189,-.24],[-76,-.02],[-12,.006],[5,.004],[80,-.26],[128,-.33],[214,.24],[262,.38],[352,-.36],[404,-.1],[497,.21],[578,.42],[690,-.17],[748,-.18],[872,.31],[999,.17]]
 function buildPath(){
+  if(land)return landPath(land,{X,Y,Z,A,K,S,B},pad,size,sampleSpline)
   const nodes=initHeading.slice()
   const rng=random(31596810)
   let d=999,a=.17
@@ -124,6 +133,7 @@ export function direction(d,target=new Vector3()){
   return target.set(Math.sin(a),grade(d),-Math.cos(a)).normalize()
 }
 export function sidePoint(d,l,h=0,target=new Vector3()){
+  if(land)return roadPoint(d,l,h,target)
   const limited=clamp(l,-32,32)
   roadPoint(d,limited,h,target)
   target.x+=l-limited
@@ -146,6 +156,7 @@ export function drift(d,l){
   return (.023+.287*smooth(-.223,.794,pile))*line*verge
 }
 export function terrainHeight(d,l){
+  if(land)return landGround(d,l)
   if(l< -32){
     // Continue the road section down to the actual water level. The old
     // profile resumed climbing offshore and was cut off at a constant

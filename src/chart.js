@@ -1,4 +1,5 @@
-import {CHUNK,roadPoint,groundPoint,creekWidth,creeks,bridges,tunnels,ranges} from './route.js'
+import {land,CHUNK,roadPoint,groundPoint,creekWidth,creeks,bridges,tunnels,ranges} from './route.js'
+import {riverOutline,sideRoads} from './lands/course.js'
 import {cuts} from './scatter.js'
 
 const {min,max,ceil,sign}=Math
@@ -40,7 +41,7 @@ export function cartography(index){
         contour(b,a,prev[i],relief)
       }
     }
-    if(!covered)throw Error('Missing waterline at '+d)
+    if(!covered&&!land)throw Error('Missing waterline at '+d)
     if(ranges(d,creeks)){
       const p=roadPoint(d,(5.6+creekWidth(d))*.5)
       creek.push(p.x,p.z)
@@ -87,7 +88,34 @@ export class Chart{
       }
     }
   }
+  // The plains are flat and wet: their rivers come from the survey, not
+  // from slicing the ground, and there are no contour lines to draw.
+  country(){
+    const water=new Path2D()
+    for(const outline of riverOutline()){
+      outline.forEach(([x,z],i)=>i?water.lineTo(x,z):water.moveTo(x,z))
+      water.closePath()
+    }
+    const roads=new Path2D(),twin=[]
+    for(const [a,b] of land.twin??[])for(let t=a;t<=b;t+=20){const p=roadPoint(t,22);twin.push([p.x,p.z])}
+    twin.forEach(([x,z],i)=>i?roads.lineTo(x,z):roads.moveTo(x,z))
+    for(const r of sideRoads())for(const t of r.twin?[0,22]:[0]){
+      roads.moveTo(r.x+r.fx*r.from+r.rx*t,r.z+r.fz*r.from+r.rz*t)
+      roads.lineTo(r.x+r.fx*r.to+r.rx*t,r.z+r.fz*r.to+r.rz*t)
+    }
+    return {water,roads}
+  }
   paint(c,d,pos,a,scale){
+    if(land){
+      const map=this.plan??=this.country()
+      c.save()
+      c.rotate(-a);c.scale(scale,scale);c.translate(-pos.x,-pos.z)
+      c.fillStyle='rgba(48,117,129,.65)';c.fill(map.water)
+      c.lineWidth=1.21/scale;c.strokeStyle='#d5ebe981';c.stroke(map.water)
+      c.lineWidth=1.5/scale;c.strokeStyle='#d3e2ec70';c.stroke(map.roads)
+      c.restore()
+      return
+    }
     const lo=Math.floor((d-512)/CHUNK),hi=Math.floor((d+744)/CHUNK)
     if(this.last!==lo||this.end!==hi){
       this.last=lo;this.end=hi

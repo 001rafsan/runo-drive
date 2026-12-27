@@ -1,5 +1,7 @@
 import * as T from 'three'
 import {highland} from './crinale.js'
+import {land,WIDE} from './route.js'
+import {landGround} from './lands/look.js'
 import {alpineSurface} from './alpine.js'
 import {streamFrag,ripple} from './creek-shaders.js'
 import {common} from './light.js'
@@ -525,6 +527,22 @@ void main(){
   }
   gl_FragColor=vec4(aerial(c,P),1.);
 }`
+// Five lanes one way. The kerb, gutter and edge line keep their detail and
+// move outwards, four broken lines divide the lanes, and in place of tunnel
+// lamps the street lights of the median pool on the asphalt after dark.
+function broad(code){
+  const swap=(a,b)=>{if(!code.includes(a))throw Error('Missing road term '+a);code=code.split(a).join(b)}
+  swap('step(abs(lane-3.937),.057)+step(lane,.057)*step(abs(mod(d+5.,9.)-4.5),1.71)','step(abs(lane-8.187),.057)+step(abs(abs(lane-3.2)-1.6),.06)*step(abs(mod(d+5.,12.)-4.5),2.2)')
+  swap('smoothstep(3.63,4.52,lane+.19*grain)','smoothstep(3.63,4.52,lane-4.25+.19*grain)')
+  swap('smoothstep(3.85,4.334,lane+grain*.07)','smoothstep(3.85,4.334,lane-4.25+grain*.07)')
+  swap('.5+.5*sin(lane*3.59+.3+shape.x*.49)','.5+.5*cos((abs(coord.x)-1.6*step(1.6,abs(coord.x)))*3.927+2.2+shape.x*.49)')
+  swap('1.-smoothstep(1.692,1.72+fwidth(d),abs(mod(d+5.,9.)-4.5))','1.-smoothstep(2.18,2.21+fwidth(d),abs(mod(d+5.,12.)-4.5))')
+  swap('float x=lane+grain*.008;','float x=lane-4.25+grain*.008;')
+  swap('float stripe=1.-smoothstep(.05-fw*.45,.062+fw*.57,x);','float stripe=1.-smoothstep(.05-fw*.45,.062+fw*.57,abs(abs(lane+grain*.008-3.2)-1.6));')
+  swap('smoothstep(3.96,4.588,lane)','smoothstep(3.96,4.588,lane-4.25)')
+  swap('vec3 sunColor=keyLight','float lampRow=abs(mod(d,40.)-20.),night=sat(dusk*1.25-.18);amb+=vec3(1.,.79,.50)*night*.62*exp(-sq(lampRow/9.5))*exp(-sq((coord.x-6.)/8.5))*(1.-inside);\n  vec3 sunColor=keyLight')
+  return code
+}
 export function surfaceMaterials(u){
   const mat=(code)=>new T.ShaderMaterial({defines:code===hardFrag?{RAIL:1}:code===streamFrag?{BROOK:1}:{},vertexShader:worldVertex,fragmentShader:common+varying+code,uniforms:u,side:code===signFrag?T.FrontSide:T.DoubleSide})
   // Set just the relief depth before the opaque rocks. Shade the bank
@@ -533,5 +551,5 @@ export function surfaceMaterials(u){
   const bankDepth=mat('void main(){if(P.y<.3)discard;gl_FragColor=vec4(0.);}')
   bankDepth.name='Near bank depth'
   bankDepth.colorWrite=false
-  return {stream:mat(streamFrag),road:mat(glint+roadFrag),hill:mat(groundFrag),hard:mat(hardFrag),sign:mat(signFrag),bankDepth}
+  return {stream:mat(streamFrag),road:mat(glint+(WIDE?broad(roadFrag):roadFrag)),hill:mat(land?landGround:groundFrag),hard:mat(hardFrag),sign:mat(signFrag),bankDepth}
 }

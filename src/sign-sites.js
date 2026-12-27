@@ -1,6 +1,6 @@
 // Passo Sera route survey. Distances are even so each fixture belongs to
 // exactly one road strip, including at a streaming boundary.
-import {LENGTH,STAGE,roadPoint,curve,heading,bridges,towns,tunnels,altitude,terrainHeight,ranges,clamp} from './route.js'
+import {land,LENGTH,STAGE,roadPoint,curve,heading,bridges,towns,tunnels,altitude,terrainHeight,ranges,clamp} from './route.js'
 import {socketHeight} from './verge-ground.js'
 import {shortRun,tunnelCell} from './sign-layout.js'
 
@@ -151,7 +151,7 @@ function survey(){
     place(at,s,'chevron',s<0?1:0,null,s>0)
   }
 }
-survey()
+if(!land)survey()
 export const signAt=d=>stations.get(d)
 export const roadSigns=Array.from(stations.values()).sort((a,b)=>a.d-b.d)
 // Sweep the clear sight line from the approach lane out to the furthest

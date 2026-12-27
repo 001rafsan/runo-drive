@@ -3,7 +3,8 @@ import {lampField} from './lamp-field.js'
 import {climate} from './climate.js'
 import {materialImage} from './surface-images.js'
 import {tunnelLampColors} from './tunnels-light.js'
-import {mix,smooth,tunnels,ranges,tunnelShade} from './route.js'
+import {landSky} from './lands/horizon.js'
+import {land,mix,smooth,tunnels,ranges,tunnelShade} from './route.js'
 
 export const surfaceFiles=['weather','chip','fields','beads','bark','schist','slate','groves','treeline.webp','luce.webp','tramonto.webp','aretes.webp']
 export async function fetchMaps(names,onLoad,images){
@@ -53,7 +54,7 @@ export class LightRig {
     u.canopySample.value.set(0,0)
     u.clock.value=time%2048
     u.dusk.value=a
-    u.seaGate.value=smooth(17260,20620,d)
+    u.seaGate.value=land?0:smooth(17260,20620,d)
     u.sun.value.set(Math.sin(az)*Math.cos(h),Math.sin(h),-Math.cos(az)*Math.cos(h))
     u.keyLight.value.set(mix(1.09,1.22,a),mix(.94,.639,a),mix(.71,.32,a))
     u.bounce.value.set(mix(.465,.378,a),mix(.495,.341,a),mix(.547,.39,a))
@@ -142,7 +143,7 @@ float hash21(vec2 p){
   return fract((q.x+q.y)*q.z);
 }
 `
-export const skyFunctions=/*glsl*/`
+const alpineSky=/*glsl*/`
 uniform sampler2D luce,tramonto,aretes,lagoMap;
 uniform mat4 lagoVP;
 uniform float seaGate;
@@ -321,6 +322,15 @@ vec3 lake(vec3 d,vec3 camera){
   return c;
 }
 `
+// Another land keeps the clouds, the light and the water of this sky and
+// brings its own horizon. River water carries silt instead of snow melt.
+function skyOf(land){
+  const a=alpineSky.indexOf('vec3 mountain('),b=alpineSky.indexOf('vec3 atmosphere(')
+  let code=alpineSky.slice(0,a)+landSky[land.sky??land.terrain]+'\n'+alpineSky.slice(b)
+  if(land.water)code=code.replace('vec3(.032,.219,.268),vec3(.081,.325,.359)',land.water)
+  return code
+}
+export const skyFunctions=land?skyOf(land):alpineSky
 export function makeSky(u){
   const mesh=new T.Mesh(new T.BoxGeometry(2,2,2),new T.ShaderMaterial({
     uniforms:u, vertexShader:`

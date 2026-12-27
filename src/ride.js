@@ -3,7 +3,7 @@ import {newCasing,stepCasing} from './casing.js'
 import {shoulderContact} from './road-detail.js'
 import {resetRotors,resetWing} from './thermals.js'
 import {kitOf,vehicles} from './stable.js'
-import {bridges,clamp,mix,noise,ranges,smooth} from './route.js'
+import {WIDE,bridges,clamp,mix,noise,ranges,smooth} from './route.js'
 
 const {abs,exp,max,min}=Math
 // Nominal speed at which a *deep* film starts to lift an unloaded tread.
@@ -132,14 +132,15 @@ export function sampleRide(s,cfg,dt,speed,cy,sy,weightF,g){
     const previous=abs(w.d-d)<1.5?w.d:d
     w.d=d
     w.l=l
-    const lane=abs(l)
+    const lane=abs(l)-WIDE
     w.shoulder=smooth(3.71,4.36,lane)
     edge=max(edge,w.shoulder)
     // Continuous white edge and the short centre dashes. A 150 mm tread
     // footprint rounds the raised paint and its lower wet friction.
     const dash=abs(((d+5)%9+9)%9-4.5)
-    w.paint=1-smooth(.019,.151,abs(lane-3.937))+
-      (1-smooth(.019,.151,lane))*(1-smooth(1.63,1.78,dash))
+    w.paint=1-smooth(.019,.151,abs(lane-3.937))+(WIDE?
+      (1-smooth(.019,.151,abs(abs(abs(l)-3.2)-1.6)))*(1-smooth(2.1,2.26,abs(((d+5)%12+12)%12-4.5))):
+      (1-smooth(.019,.151,lane))*(1-smooth(1.63,1.78,dash)))
     const sample=sampler?sampler(l,d):0
     w.puddle=Number.isFinite(sample)?clamp(sample,0,1)*wet:0
     w.film=wet>0?mix(w.film,w.puddle,w.puddle>w.film?join:shed):0

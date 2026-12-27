@@ -3,7 +3,8 @@ import {resetRace,stepRace} from './race.js'
 import {paint} from './motor.js'
 import {setup,damp} from './chassis.js'
 import {barrierContact,vehicleContact} from './contact.js'
-import {LENGTH,curve,heading,random,clamp,ranges,towns} from './route.js'
+import {WIDE,LENGTH,curve,heading,random,clamp,ranges,towns} from './route.js'
+import {enlist,planCruise,planTraffic,spacing as broadSpacing} from './lands/flow.js'
 
 const {sin,cos,min,max,abs,sqrt,atan2,hypot}=Math
 const ahead=984,behind=660
@@ -15,15 +16,16 @@ function createCar(rng,d,dir){
   const variant=variantAt(base,d,dir)
   // Our own cars bring their own hull, the local shells borrow one.
   const id=variant>2&&variant<6?base:variant
-  return {
+  const car={
     id,variant,d,sign:dir,l:dir*(1.93+rng()*.164),speed,tint:localTint(base,variant,Math.floor(rng()*8)),
     desired:speed,travel:0,brake:0,coast:0,phase:rng()*6.28,delay:0,passed:false,active:true,
     wrecked:false,sideVel:0,yaw:0,rot:dir*speed*curve(d),steer:0,roll:0,pitch:0,
     engineDamage:0,tyreDamage:[0,0,0,0],
     throttle:.16,targetSpeed:speed,targetLane:2.021*dir
   }
+  return WIDE?enlist(car,rng):car
 }
-function spacing(rng,dir){return dir===1?334+rng()*235:460+rng()*313}
+function spacing(rng,dir){return WIDE?broadSpacing(rng,dir):dir===1?334+rng()*235:460+rng()*313}
 function stream(s,start){
   const rng=s.trafficRandom=random(4631+Math.floor(start/40))
   const list=s.traffic=[]
@@ -47,7 +49,9 @@ export function resetTraffic(s,start){
   s.nearby=[]
   s.nextPlan=0
   s.cruiseTarget=0
-  s.cruiseLane=MIN_LANE
+  s.cruiseLane=WIDE?0:MIN_LANE
+  s.wish=s.cruiseWish=undefined
+  s.cruiseHold=0
   s.passing=null
 }
 
@@ -99,6 +103,7 @@ function follow(gap,speed,leaderSpeed){
 // Drivers plan ten times per second. Kinematics and contact impulses
 // still run at full simulation frequency, including during emergency stops.
 function plan(s){
+  if(WIDE)return planTraffic(s)
   const list=s.traffic
   for(const t of list){
     if(!t.active||t.wrecked)continue
@@ -176,6 +181,7 @@ function cruisePlan(s){
   let target=ranges(s.d,towns,55)?18.9:33.92
   const limit=8.36*s.car.grip
   target=speedForRoute(s.d,1,7,143,limit,target)
+  if(WIDE){s.wish=planCruise(s,target);return}
   let blocked=null
   for(const car of s.nearby){
     const gap=car.d-s.d
@@ -203,7 +209,7 @@ export function cruiseControls(s,dt){
     cruisePlan(s)
     s.nextPlan=s.time+.112
   }
-  s.cruiseLane=damp(s.cruiseLane,s.passing?-1.881:1.886,2.27,dt)
+  s.cruiseLane=damp(s.cruiseLane,WIDE?s.wish??0:s.passing?-1.881:1.886,WIDE?1.3:2.27,dt)
   const deficit=s.cruiseTarget-s.vel
   const correction=clamp((s.cruiseLane-s.l)*.466-s.lat*.108,-.963,.963)
   // A stationary obstacle needs a true stop while the passing lane is busy.
@@ -292,6 +298,7 @@ export function updateTraffic(s,dt){
     for(const other of near){
       if(abs(t.d-other.d)<5.5)vehicleContact(other,t,false)
     }
+    if(t.away){near.push(t);continue}
     if(!t.railPaint&&abs(t.l)>2.38)t.railPaint=paint(t.tint).toArray()
     barrierContact(t,false,s.rails)
     near.push(t)

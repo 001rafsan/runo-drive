@@ -1,5 +1,5 @@
 import {Vector3} from 'three'
-import {bank,bridges,clamp,curve,grade,heading,ranges,roadPoint,smooth,terrainHeight,tunnels} from './route.js'
+import {WIDE,RAIL,bank,bridges,clamp,curve,grade,heading,ranges,roadPoint,smooth,terrainHeight,tunnels} from './route.js'
 import {railKind} from './rails.js'
 
 const {abs,cos,sin,sqrt,min,max,sign,round}=Math
@@ -9,7 +9,7 @@ const crown=.00117
 const vaultRises=[4.68,4.93,4.45,4.99,4.76,4.91,4.87,4.59,4.79,4.51]
 const decks=[7.94,6.59,6.74,7.59,6.85,6.63,6.39,6.87,8.34,6.76,7.83]
 const parapets=[.954,.427,.31,.427,.31,.427,.31,.31,.954,.427,.954]
-const boreWidth=5.52,spring=2.92
+const boreWidth=5.52+WIDE,spring=2.92,kerb=4.35+WIDE
 
 // Solve the horizontal arc projection first. A vertical drop must not move
 // a contact uphill. The arc table stores metres travelled, not horizontal
@@ -45,12 +45,12 @@ export class Ground {
     this.beam=0
     this.deck=0
     this.vault=0
-    const nearVerge=max(x,abs(lastL))>4.04
+    const nearVerge=max(x,abs(lastL))>4.04+WIDE
     if(nearVerge||this.y>spring-.38){
       const bore=ranges(d,tunnels,4)
       if(bore){
         const edge=min(d-bore[0],bore[1]-d)
-        if(edge>=0)this.vault=vaultRises[tunnels.indexOf(bore)]
+        if(edge>=0)this.vault=vaultRises[tunnels.indexOf(bore)%vaultRises.length]
         this.kerb=.257+min(0,edge)*.25*(.257-(l>0?.124:.023))
       }
       if(nearVerge&&!bore){
@@ -58,24 +58,28 @@ export class Ground {
         if(span){
           const index=bridges.indexOf(span)
           const gap=min(d-span[0],span[1]-d)
-          this.deck=4.974+(decks[index]-4.974)*smooth(-24,-4,gap)
-          this.coping=max(5.192,this.deck-parapets[index])
-          this.stone=parapets[index]===.427
+          if(WIDE){
+            if(gap>=0){this.deck=9.42;this.coping=8.62;this.stone=true}
+          }else{
+            this.deck=4.974+(decks[index]-4.974)*smooth(-24,-4,gap)
+            this.coping=max(5.192,this.deck-parapets[index])
+            this.stone=parapets[index]===.427
+          }
         }
-        if(l>0||span)this.kerb=.124
+        if(WIDE?this.deck:l>0||span)this.kerb=.124
         const kind=railKind(2*Math.floor(d/2),l>0?1:-1)
-        if(kind)this.beam=kind===2?4.605:4.671
+        if(kind)this.beam=kind===2?4.605:RAIL-.009
       }
-      if(x>4.35&&this.kerb&&(bore||this.deck||x<4.625)){
+      if(x>kerb&&this.kerb&&(bore||this.deck||x<4.625)){
         this.road=false
         if(this.deck&&x>this.deck){
           this.drop=true // no imaginary road extending out over a viaduct
         }else{
           const pitch=bore?.012:this.deck?.013:.067
-          top=y+this.kerb+min(.053,pitch*(x-4.35))
+          top=y+this.kerb+min(.053,pitch*(x-kerb))
           across=tilt+sign(l)*pitch
         }
-      }else if(x>4.585){
+      }else if(x>4.585+WIDE){
         this.road=false
         top=terrainHeight(d,l)
         // Sloped rock, gravel, forest floor and snow beyond the kerb.
@@ -158,8 +162,8 @@ export function verge(p,lastL,lastY,fresh=false){
       }
     }
   }
-  if(x+r<=4.35&&abs(lastL)+r<4.35)return
-  if(g.kerb&&(fresh||abs(lastL)<=4.35)&&beam(p,lastL,lastY,4.35,-1,g.kerb,.23,fresh))return
+  if(x+r<=kerb&&abs(lastL)+r<kerb)return
+  if(g.kerb&&(fresh||abs(lastL)<=kerb)&&beam(p,lastL,lastY,kerb,-1,g.kerb,.23,fresh))return
   if(g.beam){
     const wood=g.beam<4.62
     const post=abs(g.d-round(g.d*.25)*4)<(wood?.079:.052)+r

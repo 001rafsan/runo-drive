@@ -1,4 +1,4 @@
-import {smooth,tunnelShade} from './route.js'
+import {land,smooth,tunnelShade} from './route.js'
 
 // Distance fixes each rain band to the landscape. The player can double
 // back through a front, or jump to a sector without waiting for a fade.
@@ -7,7 +7,11 @@ const front=(x,a,b,c,d)=>smooth(a,b,x)*(1-smooth(c,d,x))
 
 export function climate(out,mode,d){
   let rain=0,cover=0,damp=1
-  if(mode===0){
+  if(mode===0&&land){
+    const sum=list=>(list??[]).reduce((t,[w,a,b,c,e])=>t+w*front(d,a,b,c,e),0)
+    rain=sum(land.fronts?.rain);cover=sum(land.fronts?.cover)
+    damp=Math.min(1,(land.fronts?.dry??.0)+sum(land.fronts?.damp))
+  }else if(mode===0){
     // Cool air gathers beneath the canopy and again on the upper climb.
     // Mist arrives before the first drops. Pavement takes longer to dry.
     rain=.867*front(d,4440,4690,4970,5310)

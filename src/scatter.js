@@ -3,7 +3,8 @@ import {signPocket} from './sign-sites.js'
 import {cascadeClearing} from './falls-site.js'
 import {streamStone} from './creek.js'
 import {besideRope} from './landmarks.js'
-import {drift,creekExtent,creekHead,creekWidth,CHUNK,TAU,blend,bridges,towns,tunnels,forests,ranges,stageAt,random,noise,groundPoint,roadPoint,mix,smooth,heading,grade,bank,clamp} from './route.js'
+import {landScatter} from './lands/plant.js'
+import {land,drift,creekExtent,creekHead,creekWidth,CHUNK,TAU,blend,bridges,towns,tunnels,forests,ranges,stageAt,random,noise,groundPoint,roadPoint,mix,smooth,heading,grade,bank,clamp} from './route.js'
 
 import {cuts} from './verge-ground.js'
 import {underplant} from './underplant.js'
@@ -51,6 +52,7 @@ function sampler(){
 }
 
 export function scatter(index){
+  if(land)return landScatter(index)
   const start=index*CHUNK,end=start+CHUNK
   const rng=random(index*359+7878),u=(a,b)=>a+(b-a)*rng()
   const records=new Float32Array(3600*STRIDE)

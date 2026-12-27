@@ -25,6 +25,8 @@ import {raceField,raceLevels} from './race.js'
 import {savedKeys} from './keys.js'
 import {backButton} from './back.js'
 import {chooseMap,currentMap,maps} from './maps.js'
+import {tollMessage} from './lands/toll.js'
+import {land} from './lands/pick.js'
 import {turned,watchTurn} from './turn.js'
 import {AudioDirector,tracks} from './audio.js'
 
@@ -59,6 +61,14 @@ function settings(){
   p.car=shelf(p.car)
   p.keys=savedKeys(data.keys)
   p.medals=p.medals.map((v,i)=>[1,2,3].includes(data.medals?.[i])?data.medals[i]:v)
+  // Every road keeps its own time and medals; Meghpahar's stay on top.
+  const roads=data.roads&&typeof data.roads==='object'?data.roads:{}
+  if(land){
+    p.roads={...roads,home:{best:p.best,medals:p.medals}}
+    const mine=roads[land.id]??{}
+    p.best=Number.isFinite(mine.best)?clamp(mine.best,0,1e6):0
+    p.medals=p.medals.map((_,i)=>[1,2,3].includes(mine.medals?.[i])?mine.medals[i]:0)
+  }else if(Object.keys(roads).length)p.roads=roads
   return p
 }
 function fatal(e){
@@ -114,11 +124,11 @@ export class RunoDrive {
     this.journey.begin(this.state)
     report(.55,'Preparing the light')
     await Promise.all([sample,warmDevice(game,(v,stage)=>report(.55+.4*v,stage),this.prefs.camera===4)])
-    report(.97,'Ready at Nildighi')
+    report(.97,'Ready at '+sections[0].name)
     game.draw(this.state,0,null,true)
     this.samples=1;this.dirty=false
     this.hud.update(this.state,performance.now(),0)
-    report(1,'Ready at Nildighi')
+    report(1,'Ready at '+sections[0].name)
     this.hud.root.hidden=staging&&!params.has('hud')
     if(staging)loader.hidden=true
     else{
@@ -209,7 +219,11 @@ export class RunoDrive {
     location.reload()
   }
   save(){
-    if(!staging)try{localStorage.setItem(saveKey,JSON.stringify(this.prefs))}catch{}
+    if(staging)return
+    const {roads:{home,...roads}={},...prefs}=this.prefs
+    if(land)Object.assign(prefs,{best:home?.best??0,medals:home?.medals??prefs.medals.map(()=>0),roads:{...roads,[land.id]:{best:prefs.best,medals:prefs.medals}}})
+    else if(Object.keys(roads).length)prefs.roads=roads
+    try{localStorage.setItem(saveKey,JSON.stringify(prefs))}catch{}
   }
   invalidate(){this.dirty=true}
   clearInput(){this.pacer.reset();this.input.clear();this.state.request=0;this.step=0;this.last=0;this.resetStats()}
@@ -410,6 +424,10 @@ export class RunoDrive {
       g.cockpit.repair?.()
       g.force=true
       hud.toast(data?.penalty?'Repaired   +'+data.penalty+' s':'Repaired',1.55)
+    }
+    if(type==='toll'){
+      if(data.kind!=='ahead')this.audio.cue(data.kind==='fine'?'back':'confirm')
+      hud.toast(...tollMessage(data))
     }
     if(type==='shiftLimit')hud.toast('Too fast for that gear',1.18)
     if(type==='pilot')this.audio.cue(data?'confirm':'back')

@@ -1,7 +1,7 @@
 // Distances, stream beds, lift timing and bridge portals are shared with
 // their meshes. All spatial queries happen once per game frame. The audio
 // processor only gets a small set of gains, a pan and a frequency ratio.
-import {altitude,clamp,creekExtent,creekHead,creekWidth,heading,noise,roadPoint,smooth} from './route.js'
+import {land,altitude,clamp,creekExtent,creekHead,creekWidth,heading,noise,roadPoint,smooth} from './route.js'
 import {FALL,IMPACT} from './falls-site.js'
 import {streamStone} from './creek.js'
 import {sampleCarrier} from './funivia.js'
@@ -71,6 +71,8 @@ export class Roadside{
 
     // Sound from the shore spreads along the downhill edge. Woods and
     // buildings mask the distant wash until a gap opens up at a bridge.
+    // On the plains only the wind and the water under a bridge.
+    if(land){p[46]=near*bridge*.34;return}
     const coast=smooth(20900,23650,d)
     const lake=smooth(3700,3520,d)+smooth(7352,7480,d)*smooth(12480,12320,d)
     if(lake||coast){

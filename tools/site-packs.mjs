@@ -8,9 +8,10 @@ import assert from 'node:assert/strict'
 // cars independent, so visiting the garage is still optional. Already
 // compressed files (e.g. dashboard and terrain) keep their original URLs.
 const sets=[
-  ['start',['0.car','pass.bin','pace.bin']],
+  ['start',['pass.bin','lampglass.bin']],
+  ['viaggio',['0.car']],
   ['traffic',Array.from({length:6},(_,i)=>i+'-lite.car')],
-  ['scenery',['ali','argine','cascata','crinale','cronometro','falesia','funivia','ivy','lampglass','osservatorio',
+  ['scenery',['ali','argine','cascata','crinale','cronometro','falesia','funivia','ivy','osservatorio','pace',
     'pietra','porto','rami','sottobosco','stella'].map(n=>n+'.bin')],
   ['settlements',['villages.bin']],
   ['shores',['riva.bin']],
@@ -38,13 +39,18 @@ export async function buildPacks(root){
     groups.push(['./'+file,data.length,paths.length])
     total+=data.length
     transfers+=z.length
-    if(id!=='falco'&&id!=='strale')hints.push(file)
+    if(!['viaggio','falco','strale'].includes(id))hints.push([id,file])
   }
-  const manifest={files,groups}
+  // Everybody needs these at once; the rest belongs to the mountain road
+  // and is only fetched early by somebody who is going to drive there.
+  const always=['start','traffic']
+  const manifest={files,groups,early:{
+    all:[...hints.filter(([id])=>always.includes(id)).map(v=>v[1]),'models/cockpit.bin'],
+    home:[...hints.filter(([id])=>!always.includes(id)).map(v=>v[1]),'models/tunnels.bin','models/bridges.bin','models/lago.bin']
+  }}
   const markup=[
     '<script type="application/json" id="strada-packs">'+JSON.stringify(manifest)+'</script>',
-    ...[...hints,'models/cockpit.bin','models/tunnels.bin','models/bridges.bin','models/lago.bin'].map(name=>
-      '<link rel="preload" href="./'+name+'" as="fetch" crossorigin="anonymous" fetchpriority="low">')
+    '<script src="./early.js"></script>'
   ]
   console.log('Geometry',Object.keys(files).length,'files in',groups.length,'bundles.',total,'to',transfers,'bytes')
   return {manifest,content,markup}

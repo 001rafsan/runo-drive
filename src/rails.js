@@ -1,9 +1,12 @@
-import {CHUNK,blend,bridges,tunnels,towns,forests,ranges,creekExtent,clamp,smooth} from './route.js'
+import {joined} from './lands/course.js'
+import {land,CHUNK,blend,bridges,tunnels,towns,forests,ranges,creekExtent,clamp,smooth} from './route.js'
 
 // Both the terrain worker and contact solver select the same two metre
 // sections. A concrete kerb, stone wall or tunnel cannot bend like steel.
 export function railKind(d,side){
   if(ranges(d,tunnels,4))return 0
+  // Concrete on the decks of the other lands, a planted kerb round a chattar.
+  if(land)return ranges(d,bridges,1)||side>0&&land.kerb&&ranges(d,land.kerb)||joined(d,side)?0:1
   const bridge=ranges(d,bridges,3),village=ranges(d,towns)
   if(side<0)return (!village||bridge)&&(d<23920||d>=24104)?1:0
   if(creekExtent(d)>.413)return 2
