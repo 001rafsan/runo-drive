@@ -9,8 +9,9 @@ import { DESIGNS } from './vbody.js';
 import { bn, clock, hud } from './vhud.js';
 import { driveSound } from './vsound.js';
 import { HALF, PLACES, STEP, clamp, mix, soft } from './vroad.js';
+import { fetchAll } from './vmat.js';
 const { PI, sin, cos, abs, min, max, floor, hypot, exp, sqrt, sign, atan2, random, round } = Math, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), wrap = a => atan2(sin(a), cos(a)), DEV = import.meta.env.DEV;
-export const warm = () => Promise.all([files(), loadCar()]).then(() => {}, () => {});
+export const warm = (key = 'wet') => Promise.all([files(), loadCar(), fetchAll(key)]).then(() => {}, () => {});
 const GRIP = { wet: 8.6, gold: 9.9, dusk: 8.2 }, NAMES = { shark: 'রাফা', tiger: 'মিতু', doyel: 'তূর্য', chitra: 'নীল' }, PAINTS = ['#c9c4b4', '#27425e', '#7e1f1a', '#e6e4dc', '#3c4a3a', '#5a5f66', '#b98a2c'], KIND = ['hatch', 'van', 'estate'];
 
 // spray, smoke and sparks: small soft pictures that face us
