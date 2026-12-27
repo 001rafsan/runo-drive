@@ -409,7 +409,7 @@ export class RunoDrive {
       g.leaves.reset()
       g.cockpit.repair?.()
       g.force=true
-      hud.toast(data?.penalty?'Car repaired   +'+data.penalty+' s':'Car repaired',1.55)
+      hud.toast(data?.penalty?'Repaired   +'+data.penalty+' s':'Repaired',1.55)
     }
     if(type==='shiftLimit')hud.toast('Too fast for that gear',1.18)
     if(type==='pilot')this.audio.cue(data?'confirm':'back')

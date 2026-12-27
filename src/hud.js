@@ -26,7 +26,11 @@ const waypoint=`<svg viewBox="0 0 24 24" fill="none" class="waypoint" aria-hidde
 
 // Picture the car looking forward. Keep an individual marker even if two
 // tyres fail at once and the text has switched to a count.
-function axleDiagram(mask,ruptured){
+function axleDiagram(mask,ruptured,bike){
+  if(bike){
+    const ink=a=>ruptured&(3<<a)?'#ff6246':mask&(3<<a)?'#ffc552':'#b0bdc0'
+    return '<svg class="axle" viewBox="0 0 22 30" aria-hidden="true"><path fill="none" stroke="#dce8e7" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" d="M4 8.2Q11 5.8 18 8.2M9 11h4l1 8h-6Z"/><rect x="9" y=".8" width="4" height="9" rx="1.7" fill="'+ink(0)+'"/><rect x="8.7" y="20" width="4.6" height="9.2" rx="1.8" fill="'+ink(2)+'"/></svg>'
+  }
   let wheels=''
   for(let i=0;i<4;i++){
     const ink=ruptured&(1<<i)?'#ff6246':mask&(1<<i)?'#ffc552':'#b0bdc0'
@@ -98,6 +102,7 @@ export class HUD{
     this.root.classList.toggle('compact',this.compact)
     this.root.querySelector('.instruments').hidden=p.camera===4
     this.dialVisible=p.camera!==4
+    this.camera=p.camera
     this.nextMap=0
   }
   peer(value){
@@ -115,6 +120,12 @@ export class HUD{
     if(this.showTime&&now>this.showTime){$('now').classList.remove('in');this.showTime=0}
   }
   update(s,now,fps){
+    // Inside a car the dashboard shows the speed. A rider keeps the dial.
+    const gauge=this.camera!==4||isBike(s.carId)
+    if(gauge!==this.dialVisible){
+      this.dialVisible=gauge
+      this.root.querySelector('.instruments').hidden=!gauge
+    }
     const section=stageAt(s.d)
     const dest=Math.min(LENGTH,(section+1)*STAGE)
     const v=s.kmh*(this.imperial?.621371:1)
@@ -203,7 +214,7 @@ export class HUD{
       el.disabled=!repair
       if(!note){el.textContent='';el.removeAttribute('aria-label');return}
       // Only fixed HUD copy and locally computed numerical values are drawn.
-      const mark=mask?axleDiagram(mask,burst):icon(this.hot&&!repair?'brake':'car',22)
+      const mark=mask?axleDiagram(mask,burst,isBike(s.carId)):icon(this.hot&&!repair?'brake':isBike(s.carId)?'bike':'car',22)
       const hint=touch?'Tap to repair':'Press R to repair'
       el.setAttribute('aria-label',note+(repair?'. '+hint:''))
       el.classList.toggle('severe',!!burst||s.wrecked)

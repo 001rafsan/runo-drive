@@ -182,7 +182,7 @@ export class ContactTrails{
     const vel=player?s.vel:s.speed
     const speed=abs(vel)
     const side=player?1:s.sign
-    const x=(data.offset+.034)*sign,z=rear?data.rear:data.front
+    const x=(data.bike?.012:data.offset+.034)*sign,z=rear?data.rear:data.front
     const a=cos(s.yaw),b=sin(s.yaw)
     const d=s.d-side*(z*a+x*b)
     const l=s.l+side*(x*a-z*b)
@@ -199,7 +199,7 @@ export class ContactTrails{
     if(player){
       const amount=min(.89,(.087+.176*puddle)*wet*rolling+lock*(.76-wet*.314))
       const steering=rear?0:s.steer
-      const w=rear?.15:.128
+      const w=data.bike?rear?.06:.045:rear?.15:.128
       const dx=cos(h+steering)*w,dz=sin(h+steering)*w
       const reach=f.p.distanceToSquared(p)
       // Keep the start of a print until the hub has travelled far enough

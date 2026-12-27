@@ -1,6 +1,6 @@
 # Rafsan Rider
 
-A driving game in the browser: a 24 km mountain road from a morning lake to the lighthouse at Tarabati, seven cars of its own, free drive, road races on four levels, time trials with ghosts, a garage where every car can be painted and modified, photo mode and a private drive with a friend. (The repository keeps its old name, runo-drive, so the links stay the same.)
+A driving game in the browser: a 24 km mountain road from a morning lake to the lighthouse at Tarabati, seven cars and four motorcycles of its own, free drive, road races on four levels, time trials with ghosts, a garage where everything can be painted and modified, photo mode and a private drive with a friend. (The repository keeps its old name, runo-drive, so the links stay the same.)
 
 **Play:** https://001rafsan.github.io/runo-drive/ · **Mirror:** https://runo-drive.uno-no-mercy-3d.workers.dev
 
@@ -17,6 +17,7 @@ This game is built on **[Strada](https://github.com/Leonxlnx/Strada)** by Leonxl
 
 - a new road: every bend of the 24 km, with the bridges, villages, tunnels, fort, harbour, observatory and gondola placed along it again, and a new relief map
 - six new cars (Toofan V10, Shahin 16, Shahin GT-W, Bajra V12, Nagorik 25, Samrat MK2), modelled for this game with the scripts in [art/forge](art/forge). The shapes, names and plates are invented; no real maker's name or badge is used
+- four motorcycles (Kalo Nagin, Nawab Scrambler, Shikari RR, Dhumketu 900) with a rider who leans, tucks in, holds the bar and puts a foot down; a helmet camera and bike races
 - a Modify page (spoiler, body kit, bonnet, wheels, ride height, engine, tyres, brakes, weight, gearing) and free paint colours
 - road races on four levels, and new menus in the style of the green highway signs of Bangladesh
 - keys that can be changed, tilt steering, a Back key, and a phone page that is always wide

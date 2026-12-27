@@ -11,6 +11,7 @@ import {prepareCalipers,attachCalipers} from './calipers.js'
 import {attachRolling,rollingVertex,rollingFragment} from './rolling.js'
 import {selectRims} from './rim.js'
 import {attachCabin,glazing} from './glazing.js'
+import {Moto,motoData} from './moto.js'
 
 export {lineup}
 export const colours=[
@@ -126,20 +127,21 @@ export async function vehicleData(id,lite=false,look=factoryLook,style=0){
   const [offset,radius,frontRadius,rear,front,tail]=new Float32Array(buf,4,6)
   const spec=vehicles.get(id)
   const last=skipGroup(buf,skipGroup(buf,28))
-  const table=partTable(buf,spec?.bike?skipGroup(buf,last):last)
+  const table=spec?.bike?[]:partTable(buf,last)
   const skip=table.filter(([tag])=>tag<32&&!(look>>tag&1)).map(t=>[t[1],t[2]])
   const pieces=table.filter(([tag])=>tag>=100).map(([tag,a,b])=>[tag-100,a,b])
   const [body,next]=groupAt(buf,28,skip)
   let [wheel,end]=groupAt(buf,next),rim=spec?.rim
-  const steering=spec?.bike?groupAt(buf,end)[0]:undefined
-  if(style&&spec&&!spec.bike||style&&id<3){
+  const label=localVehicles[id-3]??lineup[id]?.name
+  if(spec?.bike)return motoData({id:kitOf(id),variant:id,label,lite,offset:0,radius,frontRadius,rear,front,tail,
+    rim,look,style:0,bike:true,body,wheel},buf,end,groupAt)
+  if(style&&spec||style&&id<3){
     const custom=await styledWheel(style,lite,radius)
     wheel.dispose()
     wheel=custom.wheel;rim=custom.rim
   }
-  const label=localVehicles[id-3]??lineup[id]?.name
   return prepareCalipers({id:kitOf(id),variant:id,label,lite,offset,radius,frontRadius,rear,front,tail,
-    rim,look,style,bike:spec?.bike,pieces:pieces.length?pieces:undefined,body,wheel,...steering&&{steering}})
+    rim,look,style,pieces:pieces.length?pieces:undefined,body,wheel})
 }
 const vertexShader=/*glsl*/`
 varying vec3 vLocal,vWorld,vNormal,vFace;
@@ -199,6 +201,11 @@ vec3 finishColor(int m){
   if(m==18)return vec3(.092,.091,.088);
   if(m==19)return vec3(.018,.021,.023);
   if(m==20)return vec3(.39,.357,.293);
+  #ifdef BIKE
+  if(m==21)return vec3(.046,.046,.051);
+  if(m==22)return vec3(.60,.595,.575);
+  if(m==23)return mix(paintRGB,vec3(dot(paintRGB,vec3(.33))),.12)*.82+.018;
+  #endif
   return vec3(.11);
 }
 void main(){
@@ -207,6 +214,12 @@ void main(){
   if(dot(N,V)<0.)N*=-1.;
   float occ=vFinish.y;
   int m=int(vFinish.x+.5);
+  #if defined(BIKE)&&!defined(LITE)
+  // The rider's parts have their own origins: measure height on the road.
+  float tall=vWorld.y-playerPos.y;
+  #else
+  float tall=vLocal.y;
+  #endif
   vec3 base=finishColor(m);
   #ifdef LITE
     // The light forging uses a single strip across the spoke instead
@@ -287,7 +300,7 @@ void main(){
   microN=normalize(N+warp.x*Tn+warp.y*B);
   vec2 peel=(textureGrain.rb-.5)*.0046+vec2(noise,-noise)*.0071;
   N=normalize(N+(peel.x*Tn+peel.y*B)*varnish);
-  float dirtMask=(1.-smoothstep(.15,.83,vLocal.y+textureGrain.r*.127))*(.5+.5*axis.z);
+  float dirtMask=(1.-smoothstep(.15,.83,tall+textureGrain.r*.127))*(.5+.5*axis.z);
   film=smoothstep(.32,.731,textureGrain.b*.46+splatter.g*.64+noise*.741)*dirtMask;
   streak=smoothstep(.348,.76,textureGrain.r*.57+splatter.g*.78)*dirtMask;
   base*=1.+noise*(.068+.12*float(m==6))-.041*drip;
@@ -335,6 +348,9 @@ void main(){
 #ifndef LITE
   // Only the four bonded window groups. The headlight lenses and
   // reversing camera use the same material tag beyond these limits.
+  #ifdef BIKE
+  bool windowPane=false;
+  #else
   bool windowPane=m==1&&vLocal.y>.73&&vLocal.z> -1.32&&vLocal.z<1.69;
   float transmission=1.;
   if(windowPane){
@@ -345,6 +361,7 @@ void main(){
     transmission=.735-.102*door-.082*rear;
     spec=.151+.026*damp+.052*door+.015*rear;
   }
+  #endif
 #endif
   if(m==5)spec=.836;
   if(m==7)spec=.176;
@@ -356,8 +373,10 @@ void main(){
   vec3 reflection=max(vec3(.0),(env-.227)*1.266+.217)*(1.09+.227*f);
   vec3 color=lit*(1.-.59*coat)+reflection*coat;
 #ifndef LITE
+  #ifndef BIKE
   if(windowPane)color=mix(cabinView(vLocal,V,reflection,shade)*transmission,
                           reflection*vec3(.923,.968,1.),coat);
+  #endif
 #endif
   color+=sparkle;
   // A highlight narrower than one pixel can flash between the two
@@ -401,7 +420,7 @@ void main(){
   float right=smoothstep(-.4,.4,vLocal.x);
   float dirt=mix(coatState.y,coatState.z,right);
   float caked=mix(sillState.x,sillState.y,right);
-  float low=1.-smoothstep(.08,.51,vLocal.y);
+  float low=1.-smoothstep(.08,.51,tall);
   float flung=1.-smoothstep(.043,.548,abs(abs(vLocal.x)-.866));
   float trail=smoothstep(-1.35,.76,vLocal.z)*flung+.22*low;
   float mineral=smoothstep(.362,.576,.54*textureGrain.g+.57*splatter.r-.14*noise);
@@ -414,9 +433,11 @@ void main(){
 #endif
   color*=mix(.088,1.,pow(occ,.907));
   if(vWheel.x>=0.)color=rollingSurface(color,m,ambient,reflection,shade);
-  else color*=mix(.59,1.,smoothstep(.0,.47,vLocal.y+float(m==6||m==15||m==4)*.3));
+  else color*=mix(.59,1.,smoothstep(.0,.47,tall+float(m==6||m==15||m==4)*.3));
 #ifndef LITE
+  #ifndef BIKE
   if(m==3&&vWheel.x<0.)color=archLiner(color,ambient);
+  #endif
 #endif
   color*=interiorShade;
   if(m==4||m==5)color+=ambient*.147*occ*(1.-max(vWheel.x,0.)*.83);
@@ -482,14 +503,15 @@ export class Motor extends T.Group{
       uniforms.surfaceTag={value:.04}
       uniforms.coatState={value:new T.Vector4(.85,.044,.044,.174)}
       uniforms.sillState={value:new T.Vector3(.018,.018,0)}
-      this.updateCabin=attachCabin(uniforms,data.id,vehicles.get(data.variant)?.glass)
+      if(!data.bike)this.updateCabin=attachCabin(uniforms,data.id,vehicles.get(data.variant)?.glass)
     }
     this.updateRolling=attachRolling(this)
     this.material=new T.ShaderMaterial({vertexShader,fragmentShader:lib+fragmentShader,uniforms,
-      side:T.DoubleSide,defines:data.lite?{LITE:1}:{}})
+      side:T.DoubleSide,defines:{...data.lite&&{LITE:1},...data.bike&&{BIKE:1}}})
     this.shell=new T.Mesh(data.body,this.material)
     this.shell.name=data.label??lineup[data.id].name
     this.add(this.shell)
+    if(data.bike){this.moto=new Moto(this);return}
     this.rims=[]
     for(const z of [data.rear,data.front]) for(const s of [-1,1]){
       const r=z>0?data.radius:data.frontRadius
@@ -523,7 +545,8 @@ export class Motor extends T.Group{
       this.partnerTint=t.tint
     }
     if(this.data.lite||t.remote)this.params.coachFinish.value.set(design[0],design[1],design[2],this.data.id)
-    selectRims(this)
+    if(this.moto)this.moto.ride(t)
+    else selectRims(this)
     // Competitors have real axle speeds and suspension, unlike the
     // kinematic village traffic. Beyond the timing line race.js keeps
     // distance moving but stops advancing their wheel phase.
@@ -535,6 +558,10 @@ export class Motor extends T.Group{
   }
   pose(rollRad,steer,pitch,roll,heave,brake,light,reverse=0,frontRad=rollRad,ride=null,shutter=null){
     this.updateRolling(ride,shutter)
+    this.params.brake.value=brake
+    this.params.lamps.value=light
+    this.params.reverse.value=reverse?1:0
+    if(this.moto){this.moto.pose(rollRad,steer,pitch,heave,frontRad,ride);return}
     const turn=ride?Math.tan(steer):0
     const rack=turn*this.data.offset/(this.data.rear-this.data.front)
     for(let i=0;i<4;i++){
@@ -554,8 +581,5 @@ export class Motor extends T.Group{
     this.updateCabin?.(steer,pitch,roll)
     this.shell.rotation.set(pitch,0,roll)
     this.shell.position.y=heave+(this.drop||0)
-    this.params.brake.value=brake
-    this.params.lamps.value=light
-    this.params.reverse.value=reverse?1:0
   }
 }

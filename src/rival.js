@@ -55,7 +55,7 @@ export class Rival{
       blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor})
     car.material.dispose()
     car.renderOrder=92
-    for(const mesh of [car.shell,...car.rims]){
+    for(const mesh of car.meshes??[car.shell,...car.rims]){
       mesh.material=depth
       const skin=new T.Mesh(mesh.geometry,overlay)
       mesh.renderOrder=92
@@ -77,6 +77,7 @@ export class Rival{
     this.uniforms.braking.value=t.brake
     roadPoint(t.d,t.l,.009-.00117*t.l*t.l,car.position)
     car.rotation.set(Math.atan(grade(t.d)),-heading(t.d)-t.yaw,Math.atan(bank(t.d)),'YXZ')
+    car.moto?.ride(t)
     car.pose(t.d/car.data.radius,t.steer,t.pitch,t.roll,t.heave,t.brake,0,0,t.d/car.data.frontRadius)
   }
 }

@@ -141,6 +141,7 @@ export class WearTrails{
     return row
   }
   burst(fx,panel,state,mask,player=true,emit=true){
+    if(panel.bike)return
     const row=this.contact(panel,state)
     const car=panel.car
     panel.pressure(state)
@@ -176,6 +177,7 @@ export class WearTrails{
     }
   }
   strike(panel,state,f,time,fire){
+    if(panel.bike)return
     const engine=state.engineDamage??0
     const front=f.pz<-.932&&f.load>7.23
     const rear=f.pz>.61&&f.load>8.66

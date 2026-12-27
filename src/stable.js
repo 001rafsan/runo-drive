@@ -52,6 +52,28 @@ const catalog=[
     cap:[1.392,.76,-.95,.990,-.10,1.12,1.0,2.6,.95],
     setup:{wb:2.745,radius:.325,front:.535,height:.52,inertia:1.54,drive:0,nose:2.35,tail:2.42,redline:7400,
       gears:[64,108,157,208,266],corner:10.3,aero:.00008,delivery:.22,spring:.90,brakes:.645,lock:.55,boost:.95,shift:.210}},
+  // Motorcycles. seat: hip height and depth, grip centre and bar direction,
+  // peg, elbow direction, forward tilt of the back, extra tuck and wrist pitch.
+  {id:12,kit:0,voice:10,bike:true,car:{name:'Kalo Nagin',year:'2026',type:'Inline four, full fairing',power:203,weight:282,speed:299,grip:1.13,edge:.40,tint:5},
+    hub:[.27,-.700,.695],rim:[.216,.092,6],shoulder:.12,cap:[1.14,.72,-.45,1.02,-.15,.30,.86,2.0,.70],
+    seat:{hip:[.945,.300],grip:[.291,.876,-.347],bar:[.9347,-.1589,.3178],peg:[.197,.405,.285],elbow:[.75,-.45,.35],back:.86,tuck:.27,wrist:.50},
+    setup:{bike:true,wb:1.395,radius:.318,front:.52,height:.60,inertia:.52,drive:0,nose:1.03,tail:1.00,redline:13800,
+      gears:[142,182,216,246,274,304],corner:12.2,aero:.00004,delivery:.05,spring:1.12,brakes:.66,lock:.46,boost:.96,shift:.062}},
+  {id:13,kit:2,voice:11,bike:true,car:{name:'Nawab Scrambler',year:'2024',type:'Air-cooled, 270° thump',power:52,weight:289,speed:172,grip:.99,edge:.44,tint:5},
+    hub:[.27,-.740,.720],rim:[.216,.080,18],shoulder:.12,cap:[1.08,.74,-.45,1.00,-.15,.30,.90,2.0,.70],
+    seat:{hip:[.990,.290],grip:[.348,1.127,-.288],bar:[.849,-.0425,.5264],peg:[.190,.345,.170],elbow:[.85,-.42,.30],back:.24,tuck:.14,wrist:.22},
+    setup:{bike:true,wb:1.46,radius:.330,front:.48,height:.63,inertia:.56,drive:0,nose:1.09,tail:1.06,redline:7600,
+      gears:[62,92,121,146,166,184],corner:10.4,aero:0,delivery:.10,spring:.92,brakes:.64,lock:.52,boost:.97,shift:.130}},
+  {id:14,kit:1,voice:12,bike:true,car:{name:'Shikari RR',year:'2025',type:'Parallel twin, crossplane',power:92,weight:263,speed:232,grip:1.09,edge:.40,tint:5},
+    hub:[.27,-.700,.690],rim:[.216,.092,5],shoulder:.12,cap:[1.12,.70,-.45,1.00,-.15,.30,.86,2.0,.70],
+    seat:{hip:[.935,.300],grip:[.2905,.8655,-.3414],bar:[.9304,-.1489,.3349],peg:[.193,.400,.280],elbow:[.75,-.45,.35],back:.84,tuck:.27,wrist:.50},
+    setup:{bike:true,wb:1.39,radius:.318,front:.51,height:.60,inertia:.50,drive:0,nose:1.03,tail:1.00,redline:10400,
+      gears:[92,128,160,188,212,238],corner:11.8,aero:.00002,delivery:.06,spring:1.06,brakes:.66,lock:.48,boost:.97,shift:.072}},
+  {id:15,kit:1,voice:13,bike:true,car:{name:'Dhumketu 900',year:'2025',type:'Inline three, naked',power:128,weight:268,speed:245,grip:1.10,edge:.44,tint:10},
+    hub:[.27,-.715,.715],rim:[.216,.092,5],shoulder:.12,cap:[1.14,.74,-.45,1.00,-.15,.30,.90,2.0,.70],
+    seat:{hip:[.965,.325],grip:[.327,1.0946,-.2995],bar:[.8939,-.0358,.4469],peg:[.199,.395,.285],elbow:[.82,-.45,.30],back:.50,tuck:.24,wrist:.34},
+    setup:{bike:true,wb:1.43,radius:.318,front:.505,height:.61,inertia:.52,drive:0,nose:1.03,tail:1.00,redline:11200,
+      gears:[102,140,174,202,226,252],corner:11.9,aero:0,delivery:.05,spring:1.05,brakes:.66,lock:.50,boost:.98,shift:.066}},
 ]
 export const vehicles=new Map(catalog.map(v=>[v.id,v]))
 for(const v of catalog)lineup[v.id]=v.car

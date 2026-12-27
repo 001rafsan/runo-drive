@@ -9,6 +9,7 @@ import {shapeChip} from './crash-chips.js'
 import {anchorOnSkin} from './crash-skin.js'
 import {PanelDamage,DamageJobs,contactFrame} from './damage.js'
 import {crashPasses,limits} from './crash-shaders.js'
+import {FramePanels} from './moto-crash.js'
 
 const {abs,min,max,cos,sin,round,exp}=Math
 const V=T.Vector3,Q=T.Quaternion
@@ -139,7 +140,10 @@ export class CrashFX {
     this.player=null
     this.reset()
   }
-  prepareBodies(models){this.jobs.prepareBodies(models)}
+  prepareBodies(models){
+    const shells=models.filter(m=>!m?.bike)
+    if(shells.length)this.jobs.prepareBodies(shells)
+  }
   reset(s=null){
     this.player?.repair()
     // A player's repair in a road race cannot repair a rival's chassis.
@@ -221,7 +225,7 @@ export class CrashFX {
   panelFor(state,car){
     let panel=this.traffic.get(state)?.panels
     if(!panel){
-      panel=new PanelDamage(car,this.wear,this.heat,this.jobs)
+      panel=car.data.bike?new FramePanels(car):new PanelDamage(car,this.wear,this.heat,this.jobs)
       panel.repairNumber=state.repairs??0
       this.traffic.set(state,{panels:panel})
     }
@@ -288,7 +292,7 @@ export class CrashFX {
     if(this.time!==null&&(elapsed<-1e-5||jumped||this.player?.car!==car))this.reset()
     if(this.player?.car!==car){
       this.player?.dispose()
-      this.player=new PanelDamage(car,this.wear,this.heat,this.jobs)
+      this.player=car.data.bike?new FramePanels(car):new PanelDamage(car,this.wear,this.heat,this.jobs)
     }
     const dt=max(0,t-(this.time??t))
     this.time=t

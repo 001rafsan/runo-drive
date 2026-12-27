@@ -19,7 +19,7 @@ export function raceTable(s,p){
     if(d<.05)return 'Level'
     return lengthLabel(d,p.imperial)+(first.finishTime==null?'':' left')
   }
-  return '<table class="lapChart places"><thead><tr><th>Pos</th><th>Driver</th><th>Car</th>'+
+  return '<table class="lapChart places"><thead><tr><th>Pos</th><th>Driver</th><th>'+(isBike(s.carId)?'Bike':'Car')+'</th>'+
     (grid?'':'<th>'+(first.finishTime==null?'Gap':'Result')+'</th>')+'</tr></thead><tbody>'+
     rows.map((r,i)=>{
       const tint=r.player?p.paints[s.carId]:r.tint

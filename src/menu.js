@@ -351,7 +351,7 @@ export class Menu {
   first(){
     const i=this.items.findIndex(b=>b.classList.contains('go')&&this.page!=='garage'||b.classList.contains('card')&&b.classList.contains('on')||b.classList.contains('slotOn'))
     if(i>=0&&this.page!=='settings')return i
-    const j=this.items.findIndex(b=>!b.classList.contains('key'))
+    const j=this.items.findIndex(b=>!b.classList.contains('key')&&!b.classList.contains('tab'))
     return Math.max(0,j)
   }
   hub(event,locked,mark){

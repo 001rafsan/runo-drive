@@ -64,6 +64,15 @@ const defaultViews=[
   {z:-2.34,y:.76,tilt:.038,fov:65},
   {z:.18,y:1.105,tilt:.054,fov:64}
 ]
+// The same five positions round a motorcycle, the last at the rider's eye.
+const bikeViews=[
+  {z:3.55,y:1.72,tilt:.135,fov:50},
+  {z:5.6,y:2.62,tilt:.185,fov:54},
+  {z:-.60,y:1.15,tilt:.05,fov:64},
+  {z:-1.02,y:.74,tilt:.03,fov:66},
+  {z:0,y:1.4,tilt:.25,fov:72}
+]
+const eyeAt=new T.Vector3()
 function target(width,height,depth=false,mips=false,samples=0){
   return new T.WebGLRenderTarget(width,height,{
     generateMipmaps:mips,
@@ -280,9 +289,10 @@ export class Renderer {
       const [old,{car,reflector}]=this.garage.entries().next().value
       this.garage.delete(old)
       delete this.data[old]
-      for(const mesh of [car.shell,...car.rims,reflector.shell])if(mesh!==pair.car.shell)mesh.material.dispose()
+      for(const mesh of car.meshes?[car.shell,reflector.shell]:[car.shell,...car.rims,reflector.shell])if(mesh!==pair.car.shell)mesh.material.dispose()
       if(![...this.partners.values()].some(p=>p.data===car.data)){
         car.data.body.dispose();car.data.wheel.dispose()
+        for(const part of Object.values(car.data.parts??{}))part.geometry.dispose()
       }
     }
     this.car=pair.car
@@ -385,6 +395,8 @@ export class Renderer {
     this.car.position.copy(roadPoint(d,l,-.00117*l*l+.009))
     this.car.rotation.set(Math.atan(grade(d)),-a,Math.atan(bank(d)),'YXZ')
     const brake=s.brakeLight??s.brake??0,light=Math.max(this.u.under.value,s.lamps||0,this.u.dusk.value*.62,this.u.rainCloud.value*.895)
+    this.car.moto?.ride(s)
+    this.u.slim.value[0]=this.car.data.bike?1:0
     this.car.pose(s.rearWheel??s.wheel??0,s.steer||0,s.pitch||0,s.roll||0,s.heave||0,brake,light,s.reverseLight,s.frontWheel,s.ride,shutter?s:null)
     setCoat(this.car.params,s)
     this.car.updateAero?.(s)
@@ -394,6 +406,7 @@ export class Renderer {
     buddy.quaternion.copy(this.car.quaternion)
     buddy.params.paintRGB.value.copy(this.car.params.paintRGB.value)
     buddy.params.coachFinish.value.copy(this.car.params.coachFinish.value)
+    buddy.moto?.ride(s)
     buddy.pose(s.rearWheel??s.wheel??0,s.steer||0,s.pitch||0,s.roll||0,s.heave||0,brake,light,s.reverseLight,s.frontWheel,s.ride,shutter?s:null)
     buddy.updateMatrixWorld()
     const u=this.u
@@ -471,6 +484,7 @@ export class Renderer {
         this.localCars[count]=car
         lights[count].set(car.position.x,car.position.y,car.position.z,car.params.brake.value)
         axes[count].set(Math.sin(a),0,-Math.cos(a))
+        this.u.slim.value[count+1]=car.data.bike?1:0
         count++
       }
     }
@@ -480,21 +494,30 @@ export class Renderer {
   positionCamera(s,orbit){
     const {d,l,vel}=s
     const cam=this.camera,aspect=cam.aspect
-    const v=defaultViews[this.camIndex]
+    const {moto}=this.car,v=(moto?bikeViews:defaultViews)[this.camIndex]
     const glance=this.look.enabled&&!orbit
     const cutaway=!orbit&&!glance&&impactView(s)
     this.incident=!!cutaway
     if(cutaway)orbit=cutaway
     const seated=orbit?.seat?orbit:null
-    const driving=!!seated||this.camIndex===4&&!orbit&&!this.look.rear
-    cam.near=driving?.077:.222
+    const inside=!!seated||this.camIndex===4&&!orbit&&!this.look.rear
+    const pov=!!moto&&inside,driving=inside&&!moto
+    cam.near=inside?.077:.222
     const g=grade(d)
     const a=heading(d)
     const speed=smooth(2,70,Math.abs(vel))
     const relAspect=clamp(1.57/aspect,1,2.4)
     if(cam.view?.enabled)cam.clearViewOffset()
-    if(orbit&&!seated){
-      orbitCamera(cam,s,this.car.position,orbit)
+    if(pov){
+      // Through the visor: the horizon tips with the bike, but less than
+      // the bike itself, as a rider keeps the head up.
+      const lead=heading(d+10+speed*9)-a,turn=(s.yaw||0)*.8+.45*lead+(glance?this.look.angle:0)
+      cam.position.copy(moto.eye(eyeAt))
+      cam.position.y+=(s.shake||0)*.6
+      cam.fov=v.fov+(relAspect-1)*8+speed*7
+      cam.rotation.set(Math.atan(g)-v.tilt+(s.pitch||0)*.8,-(a+turn),-(s.wrecked?1.1:.52)*(moto.side?moto.side*1.42:moto.angle)+bank(d)*.4,'YXZ')
+    }else if(orbit&&!seated){
+      orbitCamera(cam,s,this.car.position,moto?{...orbit,radius:orbit.radius*.66,height:(orbit.height??.71)*.86}:orbit)
     }else if(glance&&!driving){
       this.look.position(cam,s,this.car.position,this.camIndex)
     }else{
@@ -513,7 +536,12 @@ export class Renderer {
     }
     cam.updateProjectionMatrix();cam.updateMatrixWorld()
     this.u.eyePos.value.copy(cam.position)
-    this.car.visible=!driving&&(!!orbit||glance||this.camIndex<3)
+    this.car.visible=pov||!driving&&(!!orbit||glance||this.camIndex<3)
+    if(moto){
+      const riding=!orbit?.garage||Math.abs(vel)>.5
+      moto.view(pov||this.camIndex===2&&!orbit&&!glance,riding)
+      this.reflector.moto?.view(false,riding)
+    }
     this.cockpit.root.visible=driving
     if(driving)this.cockpit.update(s,cam,this.car,seated,glance?this.look.angle:0)
   }

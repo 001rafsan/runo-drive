@@ -42,7 +42,7 @@ test('Every new shell matches the wheelbase, hub, tyre and envelope used by the 
   for(const [v,full,light] of shells){
     for(const m of [full,light]){
       const [hub,front,rear]=v.hub
-      near(m.offset,hub,.002);near(m.front,front,.002);near(m.rear,rear,.002)
+      near(m.offset,v.bike?0:hub,.002);near(m.front,front,.002);near(m.rear,rear,.002)
       near(m.radius,v.setup.radius,.002)
       near(v.setup.wb,rear-front,.002)
       assert.equal(m.id,kitOf(v.id));assert.equal(m.variant,v.id)

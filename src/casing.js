@@ -1,5 +1,5 @@
 import {clamp,smooth} from './route.js'
-import {kitOf} from './stable.js'
+import {kitOf,isBike} from './stable.js'
 
 const {abs,min,max,sin,exp}=Math
 const wheelLabels=['Front left','Front right','Rear left','Rear right']
@@ -90,6 +90,12 @@ export function tyreMessage(s){
     const w=wheels[i]
     if(w?.burst){index=i;count++}
     else if(w?.pressure<.81&&(low<0||w.pressure<wheels[low].pressure))low=i
+  }
+  // Each tyre of a motorcycle is a pair of patches in the solver.
+  if(isBike(s.carId)){
+    const flat=a=>wheels[a].burst||wheels[a+1].burst
+    if(count)return flat(0)&&flat(2)?'Both tyres burst':(flat(0)?'Front':'Rear')+' tyre burst'
+    return low>=0?(low<2?'Front':'Rear')+' losing pressure':''
   }
   if(count)return count===1?wheelLabels[index]+' tyre burst':count+' tyres burst'
   return low>=0?wheelLabels[low]+' losing pressure':''

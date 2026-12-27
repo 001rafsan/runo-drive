@@ -6,11 +6,12 @@ import numpy as np
 SRC=os.path.expanduser('~/.runo/ref/strada/art/coach_runo.py')
 _t=open(SRC,encoding='utf-8').read()
 _t=_t[:_t.index("only=sorted({int(c)")]
-exec(compile(_t.replace('Path(__file__)','Path(SRC)'),SRC,'exec'))
+exec(compile(_t.replace('Path(__file__)','Path(SRC)').replace('values+=(neighbours','values=values+(neighbours'),SRC,'exec'))
 import bmesh
 from mathutils.bvhtree import BVHTree
 from mathutils.geometry import tessellate_polygon
 
+GLYPHS['N']=(((0,0),(0,1),(1,0),(1,1)),)
 GLYPHS['M']=(((0,0),(0,1),(.5,.36),(1,1),(1,0)),)
 GLYPHS['9']=(tuple((1-a,1-b) for a,b in GLYPHS['6'][0]),)
 GLYPHS['4']=(((.72,0),(.72,1),(0,.30),(1,.30)),)
@@ -180,7 +181,7 @@ def cut(skin,poly,axis,side,remove=True,lim=None,floor=None):
         c=f.calc_center_median()
         if f.normal[k]*side<floor or lim and not lim(c):return False
         if axis=='y':return abs(c.y-end)<S.get('endReach',.62)
-        return axis=='z' or c[k]*side>.2
+        return axis=='z' or c[k]*side>(.02 if BIKEMODE[0] and lim else .2)
     bm.normal_update()
     cand=[f for f in bm.faces if near(f,box) and faces_(f)]
     for p,q in zip(poly,poly[1:]+poly[:1]):

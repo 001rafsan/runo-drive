@@ -119,7 +119,7 @@ export function sampleRide(s,cfg,dt,speed,cy,sy,weightF,g){
   const loss=.016+.073*smooth(7,47,speed)+.012*s.rain
   const filmDrag=min(.51,.000138*speed*speed)
   const join=1-exp(-dt*(19+speed*2.7)),shed=1-exp(-dt*(12+speed*1.35))
-  const left=clamp(.5+s.ay*cfg.height/(ride.track*g)+ride.leftShock,.171,.829)
+  const left=cfg.bike?.5:clamp(.5+s.ay*cfg.height/(ride.track*g)+ride.leftShock,.171,.829)
   const move=smooth(.3,4.2,speed+abs(s.sideVel))
   const follow=1-exp(-dt*57)
   const filter=1-.77*smooth(27,78,speed)
@@ -211,7 +211,7 @@ export function sampleRide(s,cfg,dt,speed,cy,sy,weightF,g){
   const lf=fl.travel-fl.fold,rf=fr.travel-fr.fold,lb=rl.travel-rl.fold,rb=rr.travel-rr.fold
   const f=(lf+rf)*.5,r=(lb+rb)*.5
   ride.pitch=(f-r)/cfg.wb
-  ride.roll=(rf+rb-lf-lb)*.5/ride.track
+  ride.roll=cfg.bike?0:(rf+rb-lf-lb)*.5/ride.track
   ride.heave=weightF*f+(1-weightF)*r
   const vibration=clamp((rough*1.18+ride.heave*.48)*smooth(2,27,speed),-.008,.008)
   ride.vibration=mix(ride.vibration,vibration,1-exp(-36*dt))

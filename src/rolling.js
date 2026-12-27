@@ -27,7 +27,7 @@ export function attachRolling(car){
   const alignment=new Vector4(0,0,0,-1),motion=new Vector2(),glow=new Vector4(0,0,0,0)
   params.wheelAlignment={value:alignment}
   params.wheelMotion={value:motion}
-  params.wheelFinish={value:new Vector4(lip,data.radius,width,id<6?id:data.id)}
+  params.wheelFinish={value:new Vector4(lip,data.radius,width,data.bike?9:id<6?id:data.id)}
   if(!data.lite)params.wheelWell={value:new Vector4(data.front,data.rear,data.frontRadius,data.offset)}
   params.rotorGlow={value:glow}
   return function updateRolling(ride,shutter){
@@ -64,8 +64,14 @@ void wheelFrame(vec3 point){
   vHeat=0.;
   vec2 hub=modelMatrix[3].xz-wheelAlignment.xy;
   vec2 forward=wheelAlignment.zw;
+  #ifdef BIKE
+  // Two wheels in line: their hubs stand well ahead of and behind the rest.
+  if(abs(dot(hub,forward))<.55)return;
+  float side=1.;
+  #else
   float side=dot(hub,vec2(-forward.y,forward.x));
   if(abs(side)<.51)return;
+  #endif
   bool front=dot(hub,forward)>0.;
   vec3 spindle=sign(side)*modelMatrix[0].xyz;
   vec3 delta=point-modelMatrix[3].xyz;
@@ -78,6 +84,9 @@ void wheelFrame(vec3 point){
     bool track=position.x>.0468&&position.x<.0502;
   #else
     bool track=position.x>.0429&&position.x<.0436;
+  #endif
+  #ifdef BIKE
+  track=false;
   #endif
   if(finish.x==17.&&track){
     vec2 pair=front?rotorGlow.xy:rotorGlow.zw;
@@ -134,7 +143,7 @@ vec3 rollingSurface(vec3 c,int m,vec3 ambient,vec3 reflection,float shade){
     float disc=float(m==17&&vLocal.x<.051);
     float score=abs(fract(r*176.)-.5);
     c*=1.-disc*(.248+.12*(score-.25)*detail);
-  #else
+  #elif !defined(BIKE)
     forgedParts(c,m,ambient,reflection,shade,r,aa);
   #endif
     if(vWheel.x>.0&&vLocal.x>.012){
