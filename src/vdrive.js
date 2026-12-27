@@ -8,7 +8,7 @@ import { gt, loadCar, traffic } from './vcar.js';
 import { DESIGNS } from './vbody.js';
 import { bn, clock, hud } from './vhud.js';
 import { driveSound } from './vsound.js';
-import { HALF, PLACES, STEP, clamp, mix, soft } from './vroad.js';
+import { HALF, PLACES, STEP, clamp, makeRoad, mix, soft } from './vroad.js';
 import { fetchAll } from './vmat.js';
 const { PI, sin, cos, abs, min, max, floor, hypot, exp, sqrt, sign, atan2, random, round } = Math, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), wrap = a => atan2(sin(a), cos(a)), DEV = import.meta.env.DEV;
 export const warm = (key = 'wet') => Promise.all([files(), loadCar(), fetchAll(key)]).then(() => {}, () => {});
@@ -26,7 +26,7 @@ export async function game(o, { key = 'wet', progress = () => {}, alive = () => 
   const step = async v => { if (v) progress(v); await new Promise(r => hurry() || document.hidden ? setTimeout(r, 0) : requestAnimationFrame(() => setTimeout(r, 0))); if (!alive()) throw 0; };
   const input = { keys: new Set(), pressed: {}, x: 0, gas: 0, brake: 0, tx: false }; let X = null, dead = false, T = null; const HD = { T: null };
   // the road is worked out first: the display needs it for the map
-  const { makeRoad } = await import('./vroad.js'); T = HD.T = makeRoad(); const H = hud(T, { touch, back: () => o.back() }), el = H.el; const off = []; const on = (t, e, f, q) => { t.addEventListener(e, f, q); off.push(() => t.removeEventListener(e, f, q)); };
+  T = HD.T = makeRoad(); const H = hud(T, { touch, back: () => o.back() }), el = H.el; const off = []; const on = (t, e, f, q) => { t.addEventListener(e, f, q); off.push(() => t.removeEventListener(e, f, q)); };
   const kill = () => { if (dead) return; dead = true; cancelAnimationFrame(raf); off.forEach(f => f()); snd?.stop(); W?.dispose(); X?.dispose(); el.remove(); }; let raf = 0, W = null, snd = null;
   try {
     X = gfx(H.canvas, { top: DEV && globalThis.FILM || undefined }); X.resize(); on(window, 'resize', () => X.resize()); const [w_, S] = await Promise.all([pass(X, key, { progress, step }), loadCar()]); W = w_; const FU = W.FU, M = W.SK.M, FX = dust(X), grip0 = GRIP[key], END = T.N - 34, START = 26; FX.U.c.value.copy(AIR.aC.value).lerp(new THREE.Color('#ffffff').multiplyScalar(1.1), .35); await step(.95);

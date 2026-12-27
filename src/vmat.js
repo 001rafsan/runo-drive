@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 const URL_ = import.meta.glob('./photo/*', { query: '?url', import: 'default', eager: true }); export const asset = f => URL_['./photo/' + f];
 // all of them into the browser's store, ahead of time; of the three skies only the one that is asked for
-export const fetchAll = sky => Promise.all(Object.entries(URL_).filter(([f]) => /webp$/.test(f) && (!/sky_/.test(f) || f.includes('sky_' + sky))).map(([, q]) => fetch(q).then(r => r.blob()).catch(() => {})));
+export const fetchAll = sky => Promise.all(Object.entries(URL_).filter(([f]) => /webp$/.test(f) && (!/sky_/.test(f) || f.includes('sky_' + sky))).sort(([a], [b]) => /\/r_/.test(a) - /\/r_/.test(b)).map(([, q]) => fetch(q).then(r => r.blob()).catch(() => {})));
 export const rand = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 export const bin = async f => (await fetch(asset(f))).arrayBuffer(); export const json = async f => (await fetch(asset(f))).json();
 // files: one per layer, or one tall strip with `strip` layers. Each picture goes straight to the graphics card and is let go, so little memory is needed.
