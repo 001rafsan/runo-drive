@@ -16,7 +16,7 @@ function build(o) {
 }
 if (import.meta.env.DEV) globalThis.slot_ = () => slot;
 export const car = c => { if (!inside) slot?.game?.car?.(c); };
-export const preload = (m, o) => { if (inside) return; if (small || !o) load().catch(() => {}); else build(o); };
+export const preload = (m, o) => { if (inside) return; if (!small && o) build(o).job.catch(() => {}); load().then(q => q.warm()).catch(() => {}).then(() => o?.show?.free(m)); }; // the menu's film comes after the game's own files
 export function open(o) { const s = build(o); inside = s.hurry = true; if (s.game) { s.in = true; s.game.enter({ ...o, car: chosen() }); } }
 export function start(o) {
   let live = true; const s = build(o), S = o.show; inside = s.hurry = true; const go = g => { if (!live || !g) return; if (!s.in) { s.in = true; g.enter({ ...o, car: chosen() }); } g.begin(); S?.leave(); };
