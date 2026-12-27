@@ -1,95 +1,161 @@
-// RUNO Drive (ড্রাইভ): a race down a three-lane hill track with a forest monster close behind. Pure rules: no screen, no network.
-// Each turn: pick a lane (stay, or step one lane left or right) and a pace: walk 1, run 2 or dash 3 rows.
-// Logs, vines and streams on your way need one die roll (faster pace and more obstacles need a higher roll);
-// fail and you stumble just before the first one, unless a fruit you picked up saves you. Rocks block a lane completely.
-// After every round the monster moves forward; anyone it reaches is caught. Cross the finish line to win: the round is played out,
-// so everyone gets the same number of turns, and if more than one runner gets home, the most fruit wins.
-export function seeded(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-export const RULES = { classic: { L: 30, chase: -4, step: 2, fast: 7, fruit: 0 }, quick: { L: 22, chase: -3, step: 2, fast: 5, fruit: 1 } };
-export const BASE = [0, 2, 3, 4];
-export const KIND = { log: { name: 'গুঁড়ি', w: 1 }, vine: { name: 'লতা', w: 1 }, gap: { name: 'নালা', w: 2 }, rock: { name: 'পাথর' }, fruit: { name: 'ফল' } };
-export const PACE = ['', 'আস্তে', 'জোরে', 'টান'];
+import {powerBank,PowerUnit} from './sonic-power.js'
+import {trafficBank,Opponents} from './sonic-traffic.js'
+import {RoadNoise} from './sonic-road.js'
+import {rainBank,RainSynth} from './sonic-weather.js'
+import {Ambience} from './sonic-ambience.js'
 
-export class Game {
-  constructor({ n = 2, rnd = Math.random, rules = 'classic' } = {}) {
-    n = Math.max(2, Math.min(4, n | 0)); const R = RULES[rules] || RULES.classic, L = R.L;
-    Object.assign(this, { n, rnd, rules, L, chase: R.chase, step: R.step, fast: R.fast, round: 1, over: false, winner: -1, winners: [], gained: 0, prize: 0, phase: 'run', die: 0, last: null });
-    this.track = [...Array(L + 1)].map((_, r) => { const row = ['', '', '']; if (r < 2 || r >= L) return row; let rock = false;
-      for (let l = 0; l < 3; l++) { const x = rnd(); if (x < .11 && !rock) { row[l] = 'rock'; rock = true; } else if (x < .26) row[l] = 'log'; else if (x < .39) row[l] = 'vine'; else if (x < .46) row[l] = 'gap'; else if (x < .56) row[l] = 'fruit'; }
-      return row; });
-    // never two rocks in one lane back to back, so a lane change is always possible
-    for (let r = 3; r < L; r++) for (let l = 0; l < 3; l++) if (this.track[r][l] === 'rock' && this.track[r - 1].includes('rock')) this.track[r][l] = 'log';
-    this.lane = [1, 0, 2, 1].slice(0, n); this.pos = Array(n).fill(0); this.alive = Array(n).fill(true); this.fruit = Array(n).fill(R.fruit); this.falls = Array(n).fill(0); this.home = Array(n).fill(false); this.ate = [...Array(n)].map(() => []);
-    this.turn = Math.floor(rnd() * n); this.first = this.turn;
-  }
-  cell(r, l) { return r > this.L ? '' : this.track[r][l]; }
-  // the rows a move would cross, where it stops at a rock, and what die it needs
-  plan(p, d, k) {
-    const l = this.lane[p] + d; if (l < 0 || l > 2 || k < 1 || k > 3) return null; const r0 = this.pos[p];
-    if (d && this.cell(r0, l) === 'rock') return null;
-    let to = r0, hard = [], fruit = [];
-    for (let r = r0 + 1; r <= Math.min(this.L, r0 + k); r++) { const c = this.cell(r, l); if (c === 'rock') break; to = r; if (KIND[c]?.w) hard.push(r); if (c === 'fruit' && !this.ate[p].includes(r * 3 + l)) fruit.push(r); }
-    if (to === r0 && !d) return null;
-    const w = hard.reduce((s, r) => s + KIND[this.cell(r, l)].w, 0), need = hard.length ? Math.min(6, BASE[k] + w - 1) : 0;
-    return { l, to, hard, fruit, need };
-  }
-  moves() { if (this.over) return []; const p = this.turn, out = []; for (const d of [-1, 0, 1]) for (const k of [1, 2, 3]) { const m = this.plan(p, d, k); if (m && !out.some(o => o.d === d && this.plan(p, o.d, o.k).to === m.to && o.k < k)) out.push({ t: 'run', d, k }); } return out.length ? out : [{ t: 'run', d: 0, k: 0 }]; }
-  act(p, a) {
-    if (this.over || p !== this.turn || !a || a.t !== 'run') return false;
-    const ok = this.moves().some(m => m.d === a.d && m.k === a.k); if (!ok) return false;
-    let res = { t: 'run', d: a.d, k: a.k, from: this.pos[p], lane0: this.lane[p] };
-    if (a.k === 0) { res.to = this.pos[p]; res.stuck = true; }
-    else { const m = this.plan(p, a.d, a.k); this.lane[p] = m.l; res.lane = m.l; res.need = m.need; let to = m.to;
-      if (m.hard.length) { const d = 1 + Math.floor(this.rnd() * 6); this.die = d; res.die = d;
-        if (d < m.need && d !== 6) { if (this.fruit[p] > 0) { this.fruit[p]--; res.saved = true; } else { to = m.hard[0] - 1; res.fell = true; this.falls[p]++; } } }
-      let got = 0; for (const r of m.fruit) { const key = r * 3 + m.l; if (r <= to && !this.ate[p].includes(key)) { this.ate[p].push(key); this.fruit[p]++; got++; } } if (got) res.fruit = got;
-      res.to = to; this.pos[p] = to; }
-    this.last = { p, ...res };
-    if (this.pos[p] >= this.L) { this.home[p] = true; res.home = true; }
-    this.pass(res); return res;
-  }
-  pass(res) {
-    let q = this.turn; const wrap = () => { q = (q + 1) % this.n; if (q === this.first) this.endRound(res); };
-    wrap(); if (this.over) return; while (!this.alive[q]) { wrap(); if (this.over) return; }
-    this.turn = q;
-  }
-  endRound(res) {
-    this.round++; const s = this.step + (this.round > this.fast ? 1 : 0); this.chase += s; res.chase = this.chase;
-    const home = [...Array(this.n).keys()].filter(p => this.home[p]);
-    if (home.length) { const top = Math.max(...home.map(p => this.fruit[p])); this.finish(home.filter(p => this.fruit[p] === top)); res.end = true; return; }
-    const caught = []; for (let p = 0; p < this.n; p++) if (this.alive[p] && this.pos[p] <= this.chase) { this.alive[p] = false; caught.push(p); }
-    if (caught.length) res.caught = caught;
-    const left = [...Array(this.n).keys()].filter(p => this.alive[p]);
-    if (left.length === 1 && this.n > 1) { this.finish(left); res.end = true; }
-    else if (!left.length) { const top = Math.max(...this.pos); this.finish([...Array(this.n).keys()].filter(p => this.pos[p] === top)); res.end = true; }
-  }
-  finish(w) { this.phase = 'over'; this.over = true; this.winners = w; this.winner = w[0]; this.turn = this.winner; this.gained = 30 + this.pos[this.winner] + this.fruit[this.winner] * 2; this.prize = this.gained; }
-  snapshot() { const { rnd, ...s } = this; return JSON.parse(JSON.stringify(s)); }
-  static fromSnapshot(s, rnd = Math.random) { const g = Object.create(Game.prototype); Object.assign(g, JSON.parse(JSON.stringify(s)), { rnd }); return g; }
+// Build the impulse responses once, on the main thread. All three render
+// paths receive the same bank at the device's actual sample rate.
+export function engineBank(sampleRate){
+  const sine=new Float32Array(4096)
+  for(let i=0;i<sine.length;i++)sine[i]=Math.sin(i*Math.PI/2048)
+  const cars=powerBank(sampleRate)
+  return {sine,cars,rain:rainBank(sampleRate),traffic:trafficBank(sampleRate,cars)}
 }
-export const viewFor = g => g.snapshot();
-export const adopt = s => Game.fromSnapshot(s);
-export function legal(g, p) { return g.over || p !== g.turn ? [] : g.moves(); }
-// chance a move goes through, counting a fruit as a sure save
-export function chance(g, p, m) { const x = g.plan(p, m.d, m.k); if (!x || !x.hard.length) return 1; return Math.max(1, 7 - x.need) / 6; }
-// bots: expected rows gained, safer when the monster is close, a little greed for fruit
-export function think(g, rnd = Math.random) {
-  if (g.over) return null; const p = g.turn, gap = g.pos[p] - g.chase, next = g.step + (g.round + 1 > g.fast ? 1 : 0);
-  let best = null, s = -Infinity;
-  for (const m of g.moves()) { if (!m.k) return m; const x = g.plan(p, m.d, m.k), c = chance(g, p, m), fall = x.hard.length ? x.hard[0] - 1 : x.to;
-    const ok = x.to - g.pos[p], bad = fall - g.pos[p], safe = g.fruit[p] > 0;
-    let v = safe && x.hard.length ? ok - .9 : c * ok + (1 - c) * bad;
-    const after = g.pos[p] + (safe ? ok : c * ok + (1 - c) * bad) - (g.chase + next);
-    if (after < 1) v -= (1 - after) * 2.5; if (!safe && (1 - c) && fall - (g.chase + next) < 1) v -= (1 - c) * 6;
-    v += x.fruit.length * .6 + (x.to >= g.L ? 50 : 0);
-    // look one row ahead: is the next lane at least passable?
-    if (g.cell(x.to + 1, x.l) === 'rock') v -= .4;
-    v += rnd() * .3; if (v > s) { s = v; best = m; } }
-  return best;
+
+export class MotorSynth{
+  constructor(sampleRate,bank,Power=PowerUnit,Surface=RoadNoise,Traffic=Opponents,Weather=RainSynth,Field=Ambience){
+    this.rate=sampleRate
+    this.r=1/sampleRate
+    this.cars=bank.cars
+    this.id=0
+    this.power=new Power(sampleRate,bank)
+    this.surface=new Surface(sampleRate,bank)
+    this.traffic=new Traffic(sampleRate,bank)
+    this.weather=new Weather(sampleRate,bank)
+    this.field=new Field(sampleRate,bank)
+    this.target=new Float32Array(111)
+    this.target[0]=926
+    this.target[10]=this.target[19]=this.target[44]=1
+    this.val=this.target.slice()
+    this.delta=new Float32Array(this.val.length)
+    this.slew=new Float64Array(this.val.length)
+    this.quantum=0
+    this.envelope=0
+    this.control=1
+    const n=1<<Math.ceil(Math.log2(.012*sampleRate))
+    this.earL=new Float32Array(n)
+    this.earR=new Float32Array(n)
+    this.short=Math.round(sampleRate*.00371)
+    this.long=Math.round(sampleRate*.00843)
+    this.nearR=Math.round(sampleRate*.00386)
+    this.farR=Math.round(sampleRate*.00908)
+    this.tap=0
+    this.mask=n-1
+    this.glassL=0;this.glassR=0
+    this.lowL=0;this.lowR=0
+    this.aL=0;this.bL=0;this.aR=0;this.bR=0
+    const pole=hz=>1-Math.exp(-2*Math.PI*hz/sampleRate)
+    this.pDC=pole(25)
+    this.pBlend=pole(8.1)
+    this.pGlass=[pole(916),pole(1132),pole(1240)]
+    const k=Math.tan(Math.PI*Math.min(.39,7810/sampleRate))
+    const norm=1/(1+k/.674+k*k)
+    this.lp0=k*k*norm
+    this.lp1=2*(k*k-1)*norm
+    this.lp2=(1-k/.674+k*k)*norm
+  }
+  set(data){
+    if(typeof data==='number'){this.control=data;return}
+    if(this.envelope<.0001)this.val.set(data)
+    if(data[40]&&data[40]!==this.target[40]&&this.control&&this.envelope>.17)this.weather.reverse(data[40])
+    const id=data[29]|0
+    if(id!==this.id&&this.cars[id]){
+      this.id=id
+      this.power.select(id)
+    }
+    this.target.set(data)
+  }
+  quiet(){
+    if(!this.envelope)return
+    // Drop stored pressure once, after the fade. A paused driver can
+    // change vehicle, region and weather before the next audio gesture.
+    this.envelope=0
+    this.power.quiet()
+    this.traffic.quiet()
+    this.surface.quiet()
+    this.weather.quiet()
+    this.field.quiet()
+    this.earL.fill(0);this.earR.fill(0)
+    this.lowL=this.lowR=this.glassL=this.glassR=0
+    this.aL=this.aR=this.bL=this.bR=0
+  }
+  process(L,R){
+    const n=L.length,dt=this.r,x=this.val,t=this.target,dx=this.delta
+    const gain=this.control,start=this.envelope
+    if(!gain&&this.envelope<.0001){
+      this.quiet()
+      L.fill(0);R.fill(0)
+      return
+    }
+    // Rendering and physics run on different clocks. Interpolate each
+    // parameter over the quantum, with faster response on torque cuts
+    // and tyre impacts than road texture or microphone position.
+    const slew=this.slew
+    if(n!==this.quantum){
+      this.quantum=n
+      for(let k=0;k<x.length;k++){
+        const hz=k===0?122:k===9||k===83||k===84?160:k===93||k===94?111:
+          k===5||k===14?34:k===37?19:k>=41&&k<=49&&k!==44?17:
+          k>=38&&k<=49?37:k>=21?65:53
+        slew[k]=(1-Math.exp(-n*dt*hz))/n
+      }
+    }
+    for(let k=0;k<x.length;k++)dx[k]=(t[k]-x[k])*slew[k]
+    this.power.process(L,R,x,dx)
+    this.surface.add(L,R,x,dx)
+    this.traffic.add(L,R,x,dx,t)
+    let cab=x[14],j=this.tap
+    const id=this.id,glass=this.pGlass[id]
+    const earL=this.earL,earR=this.earR,mask=this.mask
+    const absorption=id===0?.861:id===1?.772:.717
+    for(let i=0;i<n;i++){
+      cab+=dx[14]
+      this.envelope+=this.pBlend*(gain-this.envelope)
+      let l=L[i],r=R[i]
+      // Glazing rolls off the exterior first. Short unequal returns
+      // from the dash, passenger door and rear shelf keep the cabin
+      // compact without sending it through the much larger road space.
+      this.glassL+=glass*(l-this.glassL)
+      this.glassR+=glass*(r-this.glassR)
+      earL[j]=this.glassL;earR[j]=this.glassR
+      const early=(j-this.short)&mask,late=(j-this.long)&mask
+      l+=cab*(absorption*(this.glassL-l)+.164*earR[early]-.073*earL[late])
+      r+=cab*(absorption*(this.glassR-r)+.147*earL[(j-this.nearR)&mask]-.081*earR[(j-this.farR)&mask])
+      j=(j+1)&mask
+      this.lowL+=this.pDC*(l-this.lowL);this.lowR+=this.pDC*(r-this.lowR)
+      l=(l-this.lowL)*this.envelope
+      r=(r-this.lowR)*this.envelope
+      const fl=this.lp0*l/(.991+.291*Math.abs(l)),fr=this.lp0*r/(.991+.291*Math.abs(r))
+      const yl=fl+this.aL,yr=fr+this.aR
+      this.aL=2*fl-this.lp1*yl+this.bL
+      this.bL=fl-this.lp2*yl
+      this.aR=2*fr-this.lp1*yr+this.bR
+      this.bR=fr-this.lp2*yr
+      L[i]=yl
+      R[i]=yr
+    }
+    this.tap=j
+    this.weather.add(L,R,x,dx,start,this.envelope,id)
+    this.field.add(L,R,x,dx,start,this.envelope)
+    // Leave room for contacts and the score during a multi-car pileup.
+    // A soft knee keeps the fallback AudioBuffer inside nominal range.
+    for(let i=0;i<n;i++){
+      const l=Math.abs(L[i])-.681,r=Math.abs(R[i])-.681
+      if(l>0)L[i]=Math.sign(L[i])*(.681+l/(1+3.82*l))
+      if(r>0)R[i]=Math.sign(R[i])*(.681+r/(1+3.82*r))
+    }
+    for(let k=0;k<x.length;k++)x[k]+=dx[k]*n
+  }
 }
-export function applyMove(g, p, a) { if (!a || a.t !== 'run') return false; return g.act(p, a); }
-export function sanitize(m) { if (String(m?.t) !== 'run') return null; const d = Math.max(-1, Math.min(1, m.d | 0)), k = Math.max(0, Math.min(3, m.k | 0)); return { t: 'run', d, k }; }
-export function waitFor(g, a, res) { return res?.die ? 1500 : 900; }
-export const GAME = { id: 'drive', min: 2, max: 4, modes: [2, 3, 4], mode: 2 };
-export const VARIANTS = ['classic', 'quick'];
-export const create = ({ n, rnd, rules }) => new Game({ n, rnd, rules });
+
+// Pass dependencies explicitly. The blob worklet is an isolated module,
+// and the production bundler may rename any of the default parameters.
+export const motorWorklet='const Power='+PowerUnit.toString()+';\nconst Surface='+RoadNoise.toString()+
+  ';\nconst Traffic='+Opponents.toString()+';\nconst Weather='+RainSynth.toString()+
+  ';\nconst Field='+Ambience.toString()+';\nconst Synth='+MotorSynth.toString()+';\n'+
+  'class Verona extends AudioWorkletProcessor{'+
+    'constructor(options){super();this.synth=new Synth(sampleRate,options.processorOptions.bank,Power,Surface,Traffic,Weather,Field);'+
+    'this.port.onmessage=e=>this.synth.set(e.data)}'+
+    'process(inputs,outputs){const stereo=outputs[0];this.synth.process(stereo[0],stereo[1]||stereo[0]);return true}'+
+  '}registerProcessor("verona",Verona);'

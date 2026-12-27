@@ -1,38 +1,37 @@
-# RUNO Drive (ড্রাইভ)
+# RUNO DRIVE · Meghpahar
 
-A drive over one alpine road: 7.8 km from a lake, through a forest and a rocky pass, down to a village with red roofs.
-It opens straight from the menu.
+A 24 km mountain drive in the browser. Six stages (Nildighi, Shalban, Lalpur, Pathorghata, Meghchura, Shonar Tir) lead from a morning lake to the lighthouse at Tarabati. Three sports cars, free drive, road races against five opponents, time trials with ghosts, photo mode, and a private drive for two.
 
-**Three kinds of light**
+**Play:** https://001rafsan.github.io/runo-drive/ · **Mirror:** https://runo-drive.uno-no-mercy-3d.workers.dev
 
-- **Rain Pass**: wet morning, puddles that mirror the sky, sun shafts between the trees.
-- **Golden Pass**: dry road and a low sun.
-- **Blue Hour Pass**: the last light, headlamps and lit windows.
+![Bhorer Setu](media/bridge.jpg)
 
-**How it plays**
+| | |
+|---|---|
+| ![Shalban](media/forest.jpg) | ![Lalpur](media/lalpur.jpg) |
+| ![Meghchura](media/pass.jpg) | ![Tarabati](media/coast.jpg) |
 
-- *Drive*: alone, with everyday traffic both ways. *Race*: three rivals, a countdown and your best time (kept on your device).
-- W / up gas, S / down brake and reverse, A D / left right steer, Space hand brake, C camera (four views), R repair, H horn, P or Esc pause.
-  A gamepad works too. On a phone: drag on the left to steer, pedals on the right.
-- Four cars with their own grip, speed and corners. Knocks dent the car and slow it down; R repairs it and puts it back on the road.
+## Credit
 
-**How it is made**: three.js, no game engine. `src/vroad.js` is the route, `tools/bake.mjs` shapes the land around it
-(`src/photo/pass.bin`), `src/vland.js` land, road, lake and sky, `src/vplants.js` trees and grass, `src/vset.js` rails, signs, village,
-cable car and boats, `src/vbody.js` and `src/vcar.js` the cars, `src/vgfx.js` the picture (reflections on the wet road, light
-shafts, motion blur, bloom), `src/vsound.js` the sounds, `src/vdrive.js` the driving, `src/vhud.js` the display.
+This game is built on **[Strada](https://github.com/Leonxlnx/Strada)** by Leonxlnx and the Strada contributors (MIT, see [LICENSE-STRADA.txt](LICENSE-STRADA.txt)). The renderer, vehicle simulation, cars, scenery, sound and menus are theirs. What is different here:
 
-There is also a small board game on the RUNO table for the server's rooms (`src/engine.js`): lanes, die rolls and a monster behind.
+- a new road: every bend of the 24 km, with the bridges, villages, tunnels, fort, harbour, observatory and gondola placed along it again, and a new relief map
+- new names for the places, the cars, the signs and the shops, and new number plates
+- pictures as AVIF and models in gzipped sets, so the first visit downloads about 45 MB instead of 82; a service worker keeps them for the next visit
+- the private drive for two runs in a Cloudflare Durable Object with a room for each invitation, so anybody can host
 
-Play: https://001rafsan.github.io/runo-drive/
+Three.js and the QR code generator keep their own licences ([THREE-LICENSE.txt](THREE-LICENSE.txt), [QR-LICENSE.txt](QR-LICENSE.txt)).
+
+## Controls
+
+`W` drive · `A` `D` steer · `S` brake and reverse · `Space` handbrake · `C` camera · `V` cruise · `P` photo mode · `R` recover · `Esc` menu. Gamepads work. On a phone the wheel and pedals are on the screen, sideways or upright.
+
+## Run it
 
 ```
-npm install
-npm run dev
+npm ci
+npm run dev        # http://127.0.0.1:5431
 npm test
-npm run deploy
+npm run build      # dist/
+npm run deploy     # Cloudflare Worker
 ```
-
-**Credits**: surfaces, rocks and skies from Poly Haven (CC0). The car body starts from [Car Concept](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept) (© Darmstadt Graphics Group GmbH, by Eric Chadwick, based on a CC0 model by Unity Fan; Khronos glTF Sample
-Assets), used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes: logos removed, geometry reduced and reshaped, new paint, lights and wheels.
-Title font Michroma (SIL Open Font License,
-`public/fonts/title-LICENSE.txt`). Names, cars' looks, places and code are RUNO's own.
