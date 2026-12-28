@@ -14,7 +14,7 @@ export function parseOnda(data){
   t.wrapS=t.wrapT=T.RepeatWrapping
   t.minFilter=T.LinearMipmapLinearFilter
   t.magFilter=T.LinearFilter
-  t.anisotropy=4
+  t.anisotropy=8
   t.generateMipmaps=true
   t.needsUpdate=true
   return t

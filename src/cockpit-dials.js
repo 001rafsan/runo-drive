@@ -607,8 +607,8 @@ export function makeInstruments(atlas=null){
   const dials=image(live,'Instrument canvas')
   const radio=image(aux,'Navigation / rally trip counter')
   const stamps=engravings()
-  dials.anisotropy=2
-  radio.anisotropy=2
+  dials.anisotropy=4
+  radio.anisotropy=4
   let previous=-1,units=false,lastTime=-1,lastMap=-1,lastD=-100
   let lastGear,lastBeam
   function update(s,id,imperial,headlights=s.lamps){

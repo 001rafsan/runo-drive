@@ -185,7 +185,7 @@ export async function loadTunnels(u,images){
     materialImage('tunnels.webp',images)
   ])
   atlas.name='Gallerie • architectural finishes and enamel signs'
-  atlas.anisotropy=4
+  atlas.anisotropy=8
   const materials=tunnels.map(([a,b],i)=>new T.ShaderMaterial({
     name:'Galleria '+a,
     uniforms:{...u,gallerie:{value:atlas},lampTint:{value:new T.Vector3(...tunnelLampColors[i])},lengthM:{value:b-a}},

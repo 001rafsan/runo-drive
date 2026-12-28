@@ -154,6 +154,6 @@ export function signage(){
   }
   const t=new CanvasTexture(cn)
   t.name='Segnali · reflective faces'
-  t.anisotropy=4
+  t.anisotropy=8
   return t
 }

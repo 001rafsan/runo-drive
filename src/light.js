@@ -15,8 +15,8 @@ export async function fetchMaps(names,onLoad,images){
     t.name=key
     t.wrapS=t.wrapT=T.RepeatWrapping
     if(['luce','tramonto','aretes'].includes(key))t.wrapT=T.ClampToEdgeWrapping
-    if(['weather','chip'].includes(key))t.anisotropy=4
-    if(['bark','schist','slate'].includes(key))t.anisotropy=2
+    if(['weather','chip'].includes(key))t.anisotropy=16
+    if(['bark','schist','slate','fields','beads','groves'].includes(key))t.anisotropy=8
     onLoad?.()
     return [key,{value:t}]
   }))

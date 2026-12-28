@@ -301,7 +301,7 @@ export async function loadStella(u,images){
     })
   ])
   const {pivot,batches,paving}=decodeSite(data)
-  atlas.name='Punta Stella';atlas.anisotropy=4
+  atlas.name='Punta Stella';atlas.anisotropy=8
   const root=new T.Group(),near=new T.Group(),far=new T.Group(),rotor=new T.Group()
   root.name='Belvedere di Punta Stella'
   root.position.copy(roadPoint(FINISH))

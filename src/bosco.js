@@ -12,7 +12,7 @@ export function parseBosco(buf){
   const map=new T.DataArrayTexture(new Uint8Array(buf,12),w,v,layers)
   map.wrapS=map.wrapT=T.RepeatWrapping
   map.generateMipmaps=true
-  map.anisotropy=4
+  map.anisotropy=8
   map.minFilter=T.LinearMipmapLinearFilter
   map.magFilter=T.LinearFilter
   map.name='Bosco / Ghiaia • beds'

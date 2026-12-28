@@ -10,8 +10,8 @@ export function resolutionPlan(profile,width,height,dpr,rate=60){
   const maxScale=profile.scale||1
   // Keep the dynamic range on small windows and 2x displays. A 4K monitor
   // need not start a drive by shading four times the pixels of a HD screen.
-  const floor=min(maxScale,limit(sqrt(530000/area),.31,profile.lean?.52:.69))
-  const initial=min(maxScale,limit(sqrt((60/(rate||60))*(profile.density>1.3?905000:1170000)/area),floor,1.02))
+  const floor=min(maxScale,limit(sqrt(850000/area),.42,profile.lean?.52:.78))
+  const initial=min(maxScale,limit(sqrt((60/(rate||60))*(profile.density>1.3?1450000:1850000)/area),floor,1.02))
   return {floor,initial,maxScale}
 }
 

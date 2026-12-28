@@ -8,13 +8,13 @@ function preset(label,scale,pixels,mirror,probe,air,shadow,density,ahead,back,fo
 }
 export const profiles=Object.freeze([
   //             size   pixel cap  road  cube air   sun   near    road rear wood 3D  forks rock plant
-  preset('Auto',   0,    2100000, 0,     256,0,    0,     .87,    930,467, 734, 57,17.5,174,  1.07),
+  preset('Auto',   0,    4020000, 0,     384,0,    0,     1.12,   1120,560, 960, 86,26.0,240,  1.45),
   preset('Low',    .74,  1630000, .344,  192,.72,  1280,  .68,    774,467, 568, 43,13.2,127,   .81),
-  preset('Medium', .935, 2350000, .487,  256,.935, 1792,  .935,   935,467, 754, 64,18.3,188,  1.16),
-  // High preserves the old Ultra resolution and reflection budget.
-  preset('High',   1,    4020000, .64,   320,1,    2304,  1.,    1088,549, 924, 81,23.5,226,  1.37),
-  preset('X-High', 1.067,5120000, .763,  384,1.14, 3072,  1.18,  1250,625,1082,102,31.0,282,  1.58),
-  preset('Ultra',  1.17, 6720000, .875,  512,1.28, 3840,  1.38,  1410,709,1235,126,37.5,336,  1.83)
+  preset('Medium', .935, 2560000, .52,   256,.95,  2048,  .96,    960,480, 780, 68,19.5,196,  1.22),
+  // High delivers full native resolution, crisp shadows and rich reflections.
+  preset('High',   1,    4480000, .70,   384,1.06, 2560,  1.08,  1120,560, 960, 86,26.0,240,  1.45),
+  preset('X-High', 1.08, 5600000, .80,   448,1.18, 3200,  1.24,  1280,640,1110,108,33.0,295,  1.66),
+  preset('Ultra',  1.17, 7200000, .92,   512,1.32, 4096,  1.44,  1440,720,1260,132,40.0,350,  1.92)
 ])
 // For phones and laptops that cannot hold Low: the same world with a nearer
 // horizon, fewer plants away from the road and smaller light maps. It is a
@@ -36,11 +36,11 @@ export function pixelBudget(index,adaptive,parked,dynamic=index===0){
   const ceiling=view.scale||1
   const driving=dynamic&&!parked
   const scale=driving?Math.min(ceiling,adaptive):ceiling
-  let mirrorScale=view.mirror||(scale>.93?.463:.354)
-  if(parked&&index!==1&&index!==LIGHT)mirrorScale=Math.max(mirrorScale,.712)
+  let mirrorScale=view.mirror||(scale>.93?.68:.50)
+  if(parked&&index!==1&&index!==LIGHT)mirrorScale=Math.max(mirrorScale,.78)
   // A wet road only samples the low frequencies of the reflection.
   // Scale this pass separately while protecting the finest preset at rest.
-  if(driving&&scale<1)mirrorScale=Math.min(mirrorScale,.219+scale*.363)
+  if(driving&&scale<1)mirrorScale=Math.min(mirrorScale,.32+scale*.42)
   return {view,scale,mirrorScale,driving}
 }
 

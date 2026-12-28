@@ -249,7 +249,7 @@ const final=/*glsl*/`
     }else{
       vec3 a=texture2D(accumulated,uv+displayPixel*vec2(1.,0.)).rgb+texture2D(accumulated,uv-displayPixel*vec2(1.,0.)).rgb;
       vec3 b=texture2D(accumulated,uv+displayPixel*vec2(0.,1.)).rgb+texture2D(accumulated,uv-displayPixel*vec2(0.,1.)).rgb;
-      c+=clamp(c-(a+b)*.25,vec3(-.129),vec3(.164))*(.335+.096*carry+.123*(1.-airQuality)+.81*(1.-displayPixel.y/px.y));
+      c+=clamp(c-(a+b)*.25,vec3(-.145),vec3(.185))*(.42+.105*carry+.125*(1.-airQuality)+.84*(1.-displayPixel.y/px.y));
     }
     vec2 off=uv-.5;
     float vig=dot(off,off);
@@ -280,10 +280,10 @@ const final=/*glsl*/`
     c+=vec3(1.,.046,.009)*(.482*lightRed+.347*hot);
     c+=vec3(.17,.18,.146)*hot*max(.0,c.r-.6);
     float y=lum(c);
-    // Warm sky, neutral paint and a cool toe in the shadows.
-    c=(c-.345)*1.087+.351;
+    // Warm sky, crisp lacquer contrast and a cool toe in the shadows.
+    c=(c-.34)*1.105+.348;
     c+=vec3(.009,.011,.016)*(1.-smoothstep(.08,.51,y));
-    c=mix(vec3(lum(c)),c,.944+.062*dusk-.091*weatherRain);
+    c=mix(vec3(lum(c)),c,1.015+.065*dusk-.085*weatherRain);
     c*=1.033-.479*vig;
     // Compress the bright shoulder after glare without tinting the red LEDs.
     float broad=lum(c);

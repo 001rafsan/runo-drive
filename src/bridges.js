@@ -334,7 +334,7 @@ export async function loadBridges(u,images){
     materialImage('bridges.webp',images)
   ])
   atlas.name='Ponti / dressed masonry and weathering'
-  atlas.anisotropy=4
+  atlas.anisotropy=8
   const material=new T.ShaderMaterial({
     name:'Ponti / civil works',
     uniforms:{...u,crossings:{value:atlas}},

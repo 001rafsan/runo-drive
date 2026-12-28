@@ -52,7 +52,7 @@ export class SurfaceImages {
       try{
         const resized=await createImageBitmap(original,{
           imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none',
-          resizeWidth:x,resizeHeight:y,resizeQuality:'medium'
+          resizeWidth:x,resizeHeight:y,resizeQuality:'high'
         })
         if(resized.width===x&&resized.height===y)return {image:resized,flipY:false}
         resized.close?.()
