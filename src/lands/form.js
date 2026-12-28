@@ -3,7 +3,7 @@
 // road: place() maps local x (right), y (up), z (back) into the world.
 // Vertices carry a colour, their own ambient occlusion and a finish.
 export const MATT=0,CONCRETE=1,BRICK=2,TIN=3,STEEL=4,FACADE=5,LAMP=6,SIGN=7,LEAF=8,WOOD=9,GLASS=10,
-  THATCH=11,STRIPE=12,TOWER=13,CLOTH=14,TILE=15,PAVED=16
+  THATCH=11,STRIPE=12,TOWER=13,CLOTH=14,TILE=15,PAVED=16,LINING=17,HEDGE=18,ROOF=19
 
 const {abs,cos,sin,hypot,PI}=Math
 const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]]

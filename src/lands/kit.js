@@ -374,6 +374,8 @@ function flats(seed,floors,w,l,o={}){
       for(let i=0;i<n;i++){
         if((i*3+k+seed)%4===3&&floors>4)continue
         const x=-w/2+w*(i+.5)/n,q=1.55,z=s*(l/2+.55)
+        // From across the street a veranda is a slab with a front.
+        if(o.lite){f.paint(DYE,MATT).box(x,y-.12,z,q*2,.57,1.15,{sides:s>0?'blrd':'flrd'});r()<.5&&(r(),r());continue}
         f.paint([.70,.68,.64],CONCRETE).box(x,y-.12,z,q*2,.15,1.15,{sides:'fblrtd'})
         f.paint(DYE,MATT).box(x,y+.03,s*(l/2+1.08),q*2,.42,.09)
         f.paint([.20,.20,.21],STEEL)
@@ -394,7 +396,7 @@ function flats(seed,floors,w,l,o={}){
   f.paint([.60,.57,.53],CONCRETE).box(w*.18,top,-l*.12,3.6,2.7,4.2)
   f.paint([.12,.13,.14],MATT).turn(-w*.22,top+.4,l*.1,[[.75,0],[.8,.1],[.8,1.25],[.6,1.6],[.2,1.75]],12)
   f.paint([.60,.57,.53],CONCRETE).box(-w*.22,top,l*.1,1.9,.4,1.9)
-  if(o.raw){
+  if(o.raw&&!o.lite){
     f.paint([.56,.53,.49],CONCRETE)
     for(let i=0;i<=3;i++)for(const s of [-1,1]){
       const x=-w/2+.3+(w-.6)*i/3,z=s*(l/2-.3)
@@ -621,7 +623,7 @@ function flag(){
 }
 
 // name: [builder, radius in metres at which it appears, lite builder, metres where the lite one takes over]
-export const catalogue={
+export const basics={
   lampTwin:[()=>lamp([-1,1]),620],
   lampLeft:[()=>lamp([1]),620],
   km:[kmStone,130],
@@ -649,11 +651,11 @@ export const catalogue={
   hay:[haystack,420],
   kiln:[kiln,2400],
   mosque:[mosque,1500],
-  flatsA:[()=>flats(1,6,14,11,{shop:true}),1500],
-  flatsB:[()=>flats(2,9,17,13),1900],
-  flatsC:[()=>flats(3,4,11,10,{shop:true,raw:true}),1200],
-  flatsD:[()=>flats(6,12,19,15),2300],
-  flatsE:[()=>flats(5,7,12,16,{raw:true}),1600],
+  flatsA:[()=>flats(1,6,14,11,{shop:true}),1500,()=>flats(1,6,14,11,{shop:true,lite:true}),105],
+  flatsB:[()=>flats(2,9,17,13),1900,()=>flats(2,9,17,13,{lite:true}),105],
+  flatsC:[()=>flats(3,4,11,10,{shop:true,raw:true}),1200,()=>flats(3,4,11,10,{shop:true,lite:true}),105],
+  flatsD:[()=>flats(6,12,19,15),2300,()=>flats(6,12,19,15,{lite:true}),105],
+  flatsE:[()=>flats(5,7,12,16,{raw:true}),1600,()=>flats(5,7,12,16,{lite:true}),105],
   towerA:[()=>tower(1,16,22,18),2600],
   shops:[()=>shops(1),520],
   nouka:[nouka,900],
@@ -668,6 +670,4 @@ export const catalogue={
   chattar:[chattar,1500],
   flag:[flag,520]
 }
-export {arm,man}
-export const kinds=Object.keys(catalogue)
-export const kindOf=Object.fromEntries(kinds.map((k,i)=>[k,i]))
+export {arm,man,rng,sheet,gable,gantry,hull,frond,flats,tower,palm,people}

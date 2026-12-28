@@ -4,6 +4,7 @@ import {common} from './light.js'
 import {cragVertex} from './falesia.js'
 import {soilGLSL} from './soil-view.js'
 import {grainGLSL} from './bosco.js'
+import {land} from './lands/pick.js'
 
 const vertex=/*glsl*/`
 attribute vec4 info;
@@ -465,11 +466,33 @@ const depthFrag=/*glsl*/`
     gl_FragColor=vec4(1.);
   }
 `
+// In the other lands a tree can carry leaves of another colour: the
+// brightness of an instance then has 8 added for each step of this list.
+const dyeGLSL=/*glsl*/`
+vec3 dyed(vec3 c){
+  float k=floor(Vcolor.r*.125+.002);
+  if(k<.5)return c;
+  float t=sat((c.g-c.b)*6.2+.08),l=dot(c,vec3(.32,.58,.10));
+  vec3 deep=k<1.5?vec3(.80,.40,.50):k<2.5?vec3(.46,.050,.028):k<3.5?vec3(.62,.34,.035):k<4.5?vec3(.52,.075,.018):k<5.5?vec3(.30,.13,.38):vec3(.60,.42,.030);
+  vec3 lit=k<1.5?vec3(1.,.80,.85):k<2.5?vec3(.88,.20,.075):k<3.5?vec3(.98,.74,.17):k<4.5?vec3(.98,.26,.055):k<5.5?vec3(.74,.50,.86):vec3(1.,.86,.20);
+  // A tree in flower still shows its green underneath.
+  if(k>3.5)t*=smoothstep(.16,.40,l*1.9+.10);
+  return mix(c,mix(deep,lit,sat(l*3.1-.18))*(.50+1.55*l),t);
+}
+vec3 tone(){float k=floor(Vcolor.r*.125+.002);return vec3(Vcolor.r-8.*k,Vcolor.gb);}
+`
+const tinted=code=>{
+  const swap=(a,b)=>{if(!code.includes(a))throw Error('Missing leaf term '+a);code=code.split(a).join(b)}
+  swap('vec4 leaf=texture2D(treeline,coord,-.673);','vec4 leaf=texture2D(treeline,coord,-.673);leaf.rgb=dyed(leaf.rgb);')
+  swap('vec4 leaf=texture2D(botany,coord,bias-.491*edge);','vec4 leaf=texture2D(botany,coord,bias-.491*edge);leaf.rgb=dyed(leaf.rgb);')
+  swap('col*Vcolor','col*tone()');swap('col*=Vcolor;','col*=tone();')
+  return dyeGLSL+code
+}
 export function plantMaterials(u){
   const conf={vertexShader:vertex,side:T.DoubleSide,uniforms:{...u,woodScale:{value:1},woodRear:{value:125},woodAnchor:{value:new T.Vector2()},woodRange:{value:new T.Vector4(17,34,53,520)}}}
   return {
     depth:new T.ShaderMaterial({...conf,colorWrite:false,defines:{DEPTH:1},fragmentShader:varying+depthFrag}),
-    mat:new T.ShaderMaterial({...conf,fragmentShader:common+varying+natureFrag}),
+    mat:new T.ShaderMaterial({...conf,fragmentShader:common+varying+(land?.seasons||land?.dyes?tinted(natureFrag):natureFrag)}),
     escarpmentDepth:new T.ShaderMaterial({...conf,colorWrite:false,vertexShader:cragVertex,fragmentShader:'void main(){gl_FragColor=vec4(0.);}' }),
     crag:new T.ShaderMaterial({...conf,vertexShader:cragVertex,fragmentShader:common+varying+cliffFrag}),
     rock:new T.ShaderMaterial({...conf,defines:{ROCK:1},fragmentShader:common+varying+cliffFrag})

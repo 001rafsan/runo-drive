@@ -9,12 +9,12 @@ import {railKind} from '../rails.js'
 import {nearestJoint} from '../bays.js'
 import {tunnelLampColors} from '../tunnels-light.js'
 import {CHUNK,LENGTH,RAIL,roadCuts,roadPoint,heading,bank,grade,ranges,bridges,tunnels,smooth,mix,clamp} from '../route.js'
-import {landGround,crowns,island,natural,riverBank,twinAt,leftEdge,rightEdge,sideRoads,profileAt,TWIN} from './course.js'
+import {landGround,crowns,crop,grove,island,natural,riverBank,twinAt,leftEdge,rightEdge,sideRoads,profileAt,TWIN} from './course.js'
 import {landCuts,twinCuts} from './packet.js'
-import {homestead} from './relief.js'
-import {townAt,placements} from './plant.js'
+import {townAt,yardAt,placements} from './plant.js'
 import {Form,CONCRETE,STEEL,LAMP,SIGN,GLASS,MATT,STRIPE,TIN,PAVED} from './form.js'
 import {cell} from './atlas.js'
+import {bore,trench,through,railDeck} from './structures.js'
 
 const {abs,min,max,cos,sin,PI,ceil,floor,hypot}=Math
 const black=[.071,.068,.064]
@@ -66,14 +66,16 @@ function ground(start,end){
       const p=roadPoint(d,s*c);p.y=landGround(d,s*c);return p
     }))
     for(let r=1;r<rows.length-1;r++){
-      const d=start+(r-1)*2,town=townAt(d)
+      const d=start+(r-1)*2,built=townAt(d)
       for(let i=0;i<n;i++){
         const p=rows[r][i],l=s*cuts[i]
         const off=l>0?l-rightEdge(d):-l-leftEdge
-        const lawn=island(p.x,p.z)
-        const home=smooth(.27,.42,homestead(p.x,p.z))*(1-town)*(1-lawn)
+        const lawn=island(p.x,p.z),town=max(built,yardAt(d,l))
+        const home=smooth(.27,.42,grove(p.x,p.z))*(1-town)*(1-lawn)
         const {edge,river}=riverBank(p.x,p.z)
-        const sand=river?1-smooth(2,26,edge):0
+        let sand=river?1-smooth(2,river.sea?52:26,edge):0
+        // Below nought the same channel says how much of it is worked.
+        if(sand<=0&&!lawn)sand=-crop(p.x,p.z)*(1-home)*(1-town)
         // Beyond the reach of single trees the crowns become the surface.
         const canopy=home*smooth(228,276,abs(l))*smooth(.6,1.4,p.y)*crowns(p.x,p.z)
         const index=hill.vertex(canopy?p.clone().setY(p.y+canopy*7.4):p,off,d,[canopy>.02?1+canopy:home,sand,lawn?1+lawn:town])
@@ -83,7 +85,26 @@ function ground(start,end){
         if(a.y<0)a.negate()
         if(!(a.lengthSq()>.5))a.set(0,1,0)
         normals.push(a.x,a.y,a.z)
-        if(i&&r>1)hill.quad(index-n-1,index-n,index,index-1)
+        // At the mouth of a bore the slope must not close the road.
+        const mouth=abs(l)<9.41&&!ranges(d,tunnels)!==!ranges(d-2,tunnels)
+        if(i&&r>1&&!mouth)hill.quad(index-n-1,index-n,index,index-1)
+      }
+    }
+  }
+  // The strip of hillside over the crown of a tunnel.
+  for(const [from,to] of tunnels){
+    const p0=max(start,from),p1=min(end,to)
+    if(p1<=p0)continue
+    const cols=[-8.485,-4.2,0,4.2,8.485]
+    for(let d=2*ceil(p0/2);d<=p1;d+=2){
+      for(const [i,l] of cols.entries()){
+        const p=roadPoint(d,l);p.y=landGround(d,l)
+        const home=smooth(.27,.42,grove(p.x,p.z))
+        const index=hill.vertex(p,30,d,[home,0,0])
+        a.set(landGround(d,l-3)-landGround(d,l+3),6,0)
+        const c=cos(heading(d)),s=sin(heading(d)),g=(landGround(min(to,d+3),l)-landGround(max(from,d-3),l))/6
+        normals.push(a.x/6*c-g*s,1,a.x/6*s+g*c)
+        if(i&&d>p0+1.9)hill.quad(index-6,index-5,index,index-1)
       }
     }
   }
@@ -375,6 +396,10 @@ export function landRoad(start){
   }
   if(land.truss&&end>land.truss[0]&&start<=land.truss[1])truss(f,start,end)
   if(land.toll>=start&&land.toll<end)plaza(f,land.toll)
+  for(const v of tunnels)if(end>v[0]-40&&start<v[1]+40)bore(f,v,start,end)
+  for(const v of land.trench??[])trench(f,v,start,end)
+  for(const v of land.through??[])through(f,v,start,end)
+  if(land.rail)railDeck(f,start,end)
   const packets={road:asphalt(start,end),hill:ground(start,end),hard:finishWorks(b)}
   for(const [name,packet] of Object.entries(packets))if(packet)data.push({name,packet})
   const works=f.packet()

@@ -282,7 +282,7 @@ export class Menu {
         row('garage','গাড়ি বদলাও · Change ride','car')+row('trial','টাইম ট্রায়াল · Time trial','timer')
     }
     if(this.page==='maps'){
-      body='<div class="dock">'+line(maps.map(m=>'<button class="item card map '+(m===currentMap?'on':'')+'" data-action="map-'+m.id+'"><img alt="" src="'+asset('./cards/map-'+m.id+'.webp')+'"><span>'+m.bn+'<small>'+m.name+' · '+(m.length/1000).toFixed(0)+' km</small></span></button>').join(''),'cards')+'</div>'
+      body='<div class="dock">'+line(maps.map(m=>'<button class="item card map '+(m===currentMap?'on':'')+'" data-action="map-'+m.id+'"><img alt="" src="'+asset('./cards/map-'+m.id+'.webp')+'"><span>'+m.bn+'<small>'+m.name+' · '+(m.length/1000).toFixed(0)+' km</small></span></button>').join(''),'cards maps')+'</div>'
       sheet='<h2>'+currentMap.bn+' <small>'+place+'</small></h2><p class="detail">'+currentMap.note+'</p>'+
         (event||s.pair?'':go('freeNow','এখান থেকে চালাও · Drive here','resume')+row('route','কোথা থেকে শুরু · Pick a start','pin')+(lookouts.length?row('lookouts','দেখার জায়গা · Scenic starts','view'):''))+
         row('race','রেস · Road race','chequers')
@@ -330,6 +330,9 @@ export class Menu {
       if(next&&keep)next.scrollTop=keep
       const again=this.root.querySelector('.cards,.slots')
       if(again&&slide)again.scrollLeft=slide
+      // Bring what is chosen into view: half of its neighbours show that
+      // the strip goes on.
+      else if(again){const on=again.querySelector('.on');if(on)again.scrollLeft=on.offsetLeft-(again.clientWidth-on.offsetWidth)/2}
     }
     if(this.page==='lobby')this.app.duo.bind()
     if(this.page==='route')drawRoute(s,p.imperial,mark)

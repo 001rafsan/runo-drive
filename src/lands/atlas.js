@@ -1,4 +1,4 @@
-// Written by art/lands/atlas.mjs. Pixels in public/surface/lands.webp.
+// Written by art/lands/atlas.mjs. Pixels in public/surface/lands*.webp.
 const size=2048
 const cells={"signA1":[0,0,512,256],
   "signA2":[512,0,512,256],
@@ -26,7 +26,9 @@ const cells={"signA1":[0,0,512,256],
   "etc":[0,1388,512,200],
   "cash":[512,1388,512,200],
   "finish":[1024,1388,1024,200],
-  "start":[0,1588,1024,200]}
+  "start":[0,1588,1024,200],
+  "tunnel":[1024,1588,512,200],
+  "extra":[1536,1588,512,200]}
 export function cell(name){
   const [x,y,w,h]=cells[name]
   return [(x+1)/size,1-(y+h-1)/size,(x+w-1)/size,1-(y+1)/size]

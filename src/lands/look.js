@@ -3,7 +3,8 @@
 import * as T from 'three'
 import {common} from '../light.js'
 import {soilGLSL} from '../soil-view.js'
-import {cell} from './atlas.js'
+import {land} from './pick.js'
+import {soils} from './soils.js'
 
 const {abs}=Math
 // A cheap sky for anything that mirrors it: horizon haze into blue, a
@@ -68,6 +69,26 @@ void main(){
   int k=int(kind+.5);
   vec3 c=paint.rgb;
   float ao=paint.a,night=sat(dusk*.92+under+rainCloud*.35);
+  // The inside of a bore never sees the sun: lamps every eight metres
+  // over tiles and paint, and daylight that fades from the mouths.
+  if(k==17){
+    float bay=.5-.5*cos(uvM.y*.7853981634),u=uvM.x,day=ao*ao;
+    float side=step(1.09,u)*step(u,3.95),vault=step(3.95,u);
+    vec4 stain=texture2D(schist,vec2(uvM.y*.05,u*.08)),grit=texture2D(chip,vec2(uvM.y,u)*.4);
+    vec2 t=vec2(uvM.y/.6,u/.3);float f=fwidth(t.x)+fwidth(t.y);
+    vec2 e=abs(fract(t)-.5);
+    float joint=smoothstep(.46,.49,max(e.x,e.y))*(1.-smoothstep(.35,1.1,f));
+    vec3 tile=mix(vec3(.74,.73,.67),vec3(.13,.34,.36),smoothstep(3.42,3.44,u)*smoothstep(3.80,3.78,u));
+    tile*=(1.-.34*joint)*(.90+.14*hash21(floor(t))*(1.-smoothstep(.3,1.,f)));
+    vec3 a=mix(mix(vec3(.36,.355,.34),tile,side),vec3(.45,.44,.41),vault);
+    a*=.80+.34*stain.b+.12*(grit.z-.5);
+    float ring=smoothstep(.10,.02,abs(fract(uvM.y/16.)-.5)*16.);
+    a*=1.-.35*ring*vault;
+    float falls=mix(.42+.44*bay,.24+.52*bay*bay,vault);
+    float shine=side*pow(bay,9.)*smoothstep(4.2,2.,u)*.16;
+    vec3 col=a*(paint.rgb*falls+ambientLight(n,P)*day/max(.1,mix(1.,.452,under))*.8)+paint.rgb*shine;
+    gl_FragColor=vec4(aerial(col,P),1.);return;
+  }
   if(passId>.5){
     if(k==6){gl_FragColor=vec4(aerial(c*(.5+.9*night),P),1.);return;}
     if(k==7)c=texture2D(boards,uvM).rgb;
@@ -166,6 +187,26 @@ void main(){
     float d=smoothstep(.5-f,.5+f,s)*(1.-smoothstep(1.-f,1.,s));
     c=mix(c,vec3(.075,.075,.08),mix(d,.5,smoothstep(.4,1.,f)));c*=.86+.2*cloud.r+grain*.2;
   }else if(k==14){c*=.86+.26*cloud.r;wrap=.24;}
+  else if(k==18){
+    // Clipped leaf: dark between the shoots, a bright new flush on top.
+    vec2 q=(w.y>.6?P.xz:vec2(P.x+P.z,P.y));
+    float a=texture2D(chip,q*1.33).z,b=texture2D(schist,q*2.1+.3).b,m=1.-smoothstep(14.,60.,dist);
+    float leaf=sat(.5+(a-.5)*1.5*m+(b-.5)*1.3*m+(cloud.g-.5)*.5);
+    n=normalize(n+vec3(a-.5,(b-.5)*.4,cloud.b-.5)*1.1*m);
+    c*=mix(.20,1.34,leaf)*(.76+.30*cloud.r);
+    c+=vec3(.050,.056,.004)*smoothstep(.55,.95,leaf)*w.y;
+    wrap=.30;spec=.10;gloss=20.;
+  }else if(k==19){
+    // Fired tiles in courses: a rounded rib and the lip of each row.
+    vec2 g=uvM/vec2(.29,.27);float f=max(fwidth(g.x),fwidth(g.y)),fine=1.-smoothstep(.28,1.1,f);
+    vec3 along=normalize(cross(n,vec3(0.,1.,0.))+1e-5);
+    float rib=cos(g.x*6.28318),lip=fract(g.y);
+    n=normalize(n+along*sin(g.x*6.28318)*.62*fine+vec3(0.,.22,0.)*(lip-.5)*fine);
+    c*=.74+.26*hash21(floor(g))*fine+.13*(1.-fine)+.14*rib*fine;
+    c*=1.-.42*smoothstep(.82,1.,lip)*fine;
+    c*=.86+.28*cloud.r;c=mix(c,c*vec3(.80,.92,.70),smoothstep(.5,.8,streak.b*.6+cloud.g*.4)*.5);
+    spec=.24;gloss=46.;mirror=.06;
+  }
   else if(k==16){
     vec2 t=P.xz/.6;vec2 e=abs(fract(t)-.5);float f=fwidth(t.x)+fwidth(t.y);
     float joint=smoothstep(.47-f*.3,.49,max(e.x,e.y))*(1.-smoothstep(.3,1.,f));
@@ -187,62 +228,7 @@ void main(){
 // ---- the plain -----------------------------------------------------------
 // Fields are laid out in world metres, so the near ground, the far ground
 // and two sheets that overlap at the interchange all show the same plots.
-export const plainGLSL=skyTint+/*glsl*/`
-struct Field{vec3 colour;float water;float rows;float bund;float tall;};
-Field fieldAt(vec2 p,float foot){
-  vec4 warp=texture2D(fields,p*.00061);
-  vec2 q=mat2(.921,.389,-.389,.921)*p+38.*(warp.rg-.5);
-  vec2 size=vec2(58.,31.);
-  q.x+=21.*floor(q.y/size.y);
-  vec2 id=floor(q/size),f=(q/size-id)*size;
-  float h=hash21(id+3.);
-  // Some plots are halved again.
-  if(h>.55){float cut=size.x*(.36+.3*fract(h*17.));float s=step(cut,f.x);f.x=mix(f.x,f.x-cut,s);size.x=mix(cut,size.x-cut,s);id.x+=s*.37;}
-  float e=min(min(f.x,size.x-f.x),min(f.y,size.y-f.y));
-  float crop=hash21(id*1.7+11.),age=hash21(id.yx+5.);
-  Field o;o.water=0.;o.tall=1.;
-  vec3 young=mix(vec3(.268,.405,.098),vec3(.335,.455,.128),age);
-  vec3 full=mix(vec3(.180,.305,.082),vec3(.232,.350,.094),age);
-  vec3 ripe=mix(vec3(.560,.455,.165),vec3(.615,.520,.225),age);
-  vec3 mud=mix(vec3(.262,.222,.170),vec3(.330,.282,.214),age);
-  o.colour=crop<.34?young:crop<.60?full:crop<.72?ripe:crop<.80?mud:crop<.90?mix(vec3(.61,.54,.105),vec3(.42,.45,.12),age*.6):mix(vec3(.355,.40,.165),vec3(.43,.41,.215),age);
-  if(crop<.34)o.water=smoothstep(.62,.30,age)*.85;
-  if(crop>=.72&&crop<.80)o.water=age>.45?1.:.25;
-  o.rows=.5+.5*sin((fract(h*7.)>.5?f.x:f.y)*24.);
-  o.bund=smoothstep(.62+foot*.7,.22,e);
-  return o;
-}
-vec3 plainColour(vec3 p,vec3 n,vec3 V,float dist,float home,float sand,float town,out float wetness){
-  float foot=dist*.0016;
-  vec4 broad=texture2D(fields,p.xz*.0043),mid=texture2D(fields,p.xz*.047),tuft=texture2D(chip,p.xz*.41),blade=texture2D(schist,p.xz*.83);
-  float near=1.-smoothstep(30.,120.,dist);
-  Field f=fieldAt(p.xz,foot);
-  float rows=mix(.5,f.rows,1.-smoothstep(12.,46.,dist));
-  float speck=(tuft.b-.5)*.62+(blade.b-.5)*.5;
-  vec3 crop=f.colour*(.80+.40*mid.g)*(1.+speck*.52*near)*mix(1.,.80+.36*rows,.9);
-  vec3 bund=mix(vec3(.225,.295,.105),vec3(.40,.34,.24),smoothstep(.50,.72,mid.r+speck*.25));
-  wetness=f.water*(1.-f.bund)*(1.-home)*(1.-sand)*(1.-town);
-  vec3 c=mix(crop,bund*(1.+speck*.4),f.bund*.92);
-  // Swept earth, leaves and shade under the trees of a homestead.
-  vec3 yard=mix(vec3(.345,.285,.205),vec3(.205,.235,.095),smoothstep(.38,.66,mid.g+speck*.3));
-  c=mix(c,yard*(.78+.42*mid.b)*(1.+speck*.4),smoothstep(.12,.55,home));
-  vec3 beach=mix(vec3(.545,.490,.385),vec3(.300,.262,.205),smoothstep(1.25,.42,p.y));
-  float reed=smoothstep(.47,.64,mid.r*.6+broad.g*.5)*smoothstep(.75,1.5,p.y);
-  beach=mix(beach,vec3(.300,.345,.135),reed*.8);
-  c=mix(c,beach*(.86+.28*mid.b+speck*.3),smoothstep(.15,.75,sand));
-  vec3 street=mix(vec3(.385,.360,.325),vec3(.300,.290,.180),smoothstep(.50,.70,mid.g+.2*broad.r));
-  c=mix(c,street*(.82+.36*mid.b+speck*.34),smoothstep(.25,.6,town));
-  c*=.86+.28*broad.r;
-  // The last hand of mud above any waterline.
-  float shore=smoothstep(.86,.34,p.y);
-  c=mix(c,vec3(.205,.172,.128)*(.8+.4*mid.g),shore*.85);
-  return c;
-}
-vec3 crownColour(vec3 p,vec3 n){
-  vec3 g=texture2D(groves,p.xz*.021+p.y*.031).rgb,m=texture2D(fields,p.xz*.0137).rgb;
-  vec3 c=mix(vec3(.108,.178,.060),vec3(.262,.345,.108),sat(g.g*.8+.36*m.g));
-  return c*(.44+.80*g.r)*(.72+.42*sat(n.y));
-}
+const plainGLSL=skyTint+soils[land?.terrain??'delta']+/*glsl*/`
 vec3 floodedField(vec3 c,vec3 p,vec3 V,float wetness,float dist,float sh){
   if(wetness<.02)return c;
   vec2 t=texture2D(fields,p.xz*.31+clock*.011).rg-.5;
@@ -259,7 +245,7 @@ const groundFrag=soilGLSL+/*glsl*/`
 uniform sampler2D schist,chip,slate,groves;
 uniform float damp,odometer;
 uniform vec2 canopySample,terrainReach;
-`+plainGLSL+/*glsl*/`
+`+(land?.terrain==='tea'?'#define PLANTED\n':land?.terrain==='city'||land?.terrain==='port'?'#define URBAN\n':'')+plainGLSL+/*glsl*/`
 void main(){
   if(P.y<.3)discard;
   vec3 n=normalize(N);
@@ -290,6 +276,9 @@ void main(){
   }else c=plainColour(P,n,V,dist,home,sand,town,wetness);
   // The bank of the road: mown grass, bare patches, a dusty shoulder.
   float side=1.-smoothstep(13.,24.,off);
+#ifdef PLANTED
+  side*=1.-smoothstep(.2,.6,-sand)*smoothstep(1.6,3.2,off);
+#endif
   float slope=sat((1.-n.y)*9.);
   float verge=town>1.02?0.:max(side*slope,1.-smoothstep(.5,3.,off));
   if(verge>.01){
@@ -306,6 +295,20 @@ void main(){
     if(off<0.){grass=mix(vec3(.205,.285,.085),vec3(.33,.26,.18),smoothstep(.56,.70,m.g*.6+a.b*.35))*(.8+.42*a.b)+fine*.2;}
     c=mix(c,grass,verge);wetness*=1.-verge;
   }
+#ifdef URBAN
+  // A pavement of square flags behind a painted kerb.
+  float walk=smoothstep(.3,.6,town)*(1.-step(1.02,town))*step(.0,off)*(1.-smoothstep(5.55,5.7,off))*smoothstep(.93,.985,n.y);
+  if(walk>0.){
+    vec2 q=vec2(off,coord.y)/.6,id=floor(q),f=abs(q-id-.5);
+    vec4 m=texture2D(fields,P.xz*.093);
+    float red=step(.5,fract((id.x+id.y)*.5)),fine=1.-smoothstep(14.,46.,dist);
+    vec3 flag=mix(vec3(.455,.430,.385),mix(vec3(.47,.44,.39),vec3(.42,.235,.175),red),.35+.65*fine)*(.78+.24*hash21(id)*fine+.30*m.b);
+    flag*=1.-.45*fine*smoothstep(.44,.49,max(f.x,f.y));
+    float kerb=smoothstep(5.2,5.3,off)+1.-smoothstep(.28,.34,off);
+    flag=mix(flag,mix(vec3(.62,.60,.54),vec3(.10,.10,.10),step(.5,fract(coord.y*.5))),min(1.,kerb)*.85);
+    c=mix(c,flag,walk);wetness*=1.-walk;
+  }
+#endif
   vec4 contact=groundContact(P);
   c*=1.-.46*contact.z*contact.w;
   float nl=sat(dot(n,sun));
@@ -330,11 +333,12 @@ void main(){
   float inside=max(lie.y,smoothstep(.70,.88,fade));
   p.y=mix(-9.,p.y-.16*(1.-lie.y),inside);
   P=p;N=normal;station=abs(along);
-  land_=vec3(fract(lie.z),floor(lie.z)*.01,lie.w);
+  land_=vec3(fract(lie.z),floor(lie.z)*.01-1.,lie.w);
   gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(p-cameraPosition),1.);
 }`
 const farFrag=common+/*glsl*/`
 uniform sampler2D schist,chip,groves;
+uniform float odometer;
 varying vec3 P,N;
 varying float station;
 varying vec3 land_;

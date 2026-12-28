@@ -2,8 +2,13 @@
 // choice, a scenery worker is started under the name of the road, and the
 // tests set globalThis.riderMap before the first import.
 import {mawa} from './mawa.js'
+import {sylhet} from './sylhet.js'
+import {japan} from './japan.js'
+import {chattogram} from './chattogram.js'
+import {sundarbans} from './sundarbans.js'
+import {dhaka} from './dhaka.js'
 
-export const lands=[mawa]
+export const lands=[mawa,sylhet,japan,chattogram,sundarbans,dhaka]
 export const mapKey='rafsan-rider-map'
 function wanted(){
   if(globalThis.riderMap)return globalThis.riderMap

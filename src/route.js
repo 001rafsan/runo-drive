@@ -1,9 +1,9 @@
-import {Vector3, MathUtils} from 'three'
+import {Vector3} from 'three'
+import {clamp,lerp,mix,smooth,noise,random} from './maths.js'
 import {land} from './lands/pick.js'
-import {landPath,landGround} from './lands/course.js'
-export {land}
-export const {clamp,lerp}=MathUtils
-export const mix=lerp
+import {landPath} from './lands/path.js'
+import {landGround} from './lands/course.js'
+export {land,clamp,lerp,mix,smooth,noise,random}
 export const TAU=Math.PI*2
 // Every road is 24 km in six stages. The other lands have five lanes in one
 // direction, so everything tied to the kerb moves out by WIDE.
@@ -34,32 +34,9 @@ export const ranges=(d,arr,pad=0)=>{
   }
   return null
 }
-export function smooth(a,b,x){
-  const f=clamp((x-a)/(b-a),0,1)
-  return f*f*(3-2*f)
-}
 export function blend(d,list,pad){
   const m=ranges(d,list,pad)
   return m?smooth(-pad,0,Math.min(d-m[0],m[1]-d)):0
-}
-export function random(seed){
-  let x=seed|0
-  return ()=>{
-    x=x+0x6d2b79f5|0
-    let t=Math.imul(x^x>>>15,1|x)
-    t=t+Math.imul(t^t>>>7,61|t)^t
-    return ((t^t>>>14)>>>0)/4294967296
-  }
-}
-function hash(i){
-  let k=Math.imul(i^0x51b7028f,0x68e31da4)
-  k=Math.imul(k^(k>>>14),0x1b56c4e9)
-  return ((k^k>>>13)>>>0)/2147483648-1
-}
-export function noise(x,z){
-  const i=Math.floor(x),j=Math.floor(z),fx=smooth(0,1,x-i),fz=smooth(0,1,z-j)
-  const k=i+j*9311
-  return mix(mix(hash(k),hash(k+1),fx),mix(hash(k+9311),hash(k+9312),fx),fz)
 }
 export const stageAt=d=>clamp(Math.floor(d/STAGE),0,sections.length-1)
 export function timeStr(t){

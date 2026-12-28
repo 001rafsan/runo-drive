@@ -4,46 +4,14 @@
 // a bridge, therefore see the same fields and the same river.
 import {Vector3} from 'three'
 import {land} from './pick.js'
-import {bridges,ranges,roadPoint,heading,clamp,mix,smooth,noise} from '../route.js'
-import {reliefs} from './relief.js'
+import {bridges,tunnels,ranges,roadPoint,heading,clamp,mix,smooth,noise} from '../route.js'
+import {bankOf,outlines,survey} from './rivers.js'
+import {banks,crops,reliefs,woods} from './relief.js'
 
 const {abs,min,max,sin,cos}=Math
 // route.js builds its table while this module is still loading, so the
 // rail offset is worked out here as well.
 const RAIL=4.68+(land?.wide??0)
-
-// Heading gained after a fraction t of a bend, with the curvature eased in
-// and out over a share e of its length like a transition curve.
-export function turned(t,e=.36){
-  if(t<=0)return 0
-  if(t>=1)return 1
-  const total=1-e
-  return (t<e?t*t/(2*e):t<=1-e?t-e/2:total-(1-t)**2/(2*e))/total
-}
-export function landPath(land,{X,Y,Z,A,K,S,B},pad,size,spline){
-  let hi=0
-  const limit=land.bankMax??.065
-  for(let i=0;i<size;i++){
-    const d=i-pad
-    let a=land.start??0
-    for(const [from,to,angle,ease] of land.bends)if(d>from)a+=angle*turned((d-from)/(to-from),ease)
-    while(hi<land.elevation.length-2&&d>land.elevation[hi+1][0])hi++
-    A[i]=a
-    Y[i]=spline(land.elevation,d,hi)+(land.roll??0)*(1.55*sin(.019*d+.16)+.8*sin(.0083*d+.51))
-    if(i>0){
-      const theta=(A[i-1]+A[i])*.5
-      const len=Math.sqrt(1-(Y[i]-Y[i-1])**2)
-      X[i]=X[i-1]+sin(theta)*len;Z[i]=Z[i-1]-cos(theta)*len
-    }
-  }
-  for(let i=1;i<size-1;i++){
-    S[i]=(Y[i+1]-Y[i-1])*.5
-    K[i]=(A[i+1]-A[i-1])*.5
-    B[i]=clamp((A[min(size-1,i+22)]-A[max(0,i-22)])*-.094,-limit,limit)
-  }
-  const ox=X[pad],oz=Z[pad]
-  for(let i=0;i<size;i++){X[i]-=ox;Z[i]-=oz}
-}
 
 // Outer edges of the paved platform. The second carriageway lies to the
 // right, beyond a planted median.
@@ -52,29 +20,11 @@ export const twinAt=d=>land?.twin?ranges(d,land.twin):null
 export const leftEdge=RAIL+.42
 export const rightEdge=d=>twinAt(d)?TWIN+RAIL+.42:RAIL+.42
 
-// Rivers are bands through the world. Each one is fixed by the station at
-// which it passes the road, so a bridge always stands over its own water.
-let waters=null
-function courses(){
-  return waters??=(land.rivers??[]).map((r,i)=>{
-    const c=roadPoint(r.d),a=heading(r.d)+Math.PI/2+(r.skew??0)
-    return {...r,x:c.x,z:c.z,ux:sin(a),uz:-cos(a),vx:cos(a),vz:sin(a),seed:i*37.7+3.1}
-  })
-}
-export function riverBank(x,z){
-  // Signed distance to the nearest waterline: negative in the river.
-  let best=1e6,hit=null,off=0,run=0
-  for(const r of courses()){
-    const dx=x-r.x,dz=z-r.z
-    const t=dx*r.vx+dz*r.vz
-    if(abs(t)>r.width*.5+r.wander*2.4+260)continue
-    const s=dx*r.ux+dz*r.uz
-    const w=t-r.wander*(noise(s*.0021,r.seed)-noise(0,r.seed)+.42*noise(s*.0067,r.seed+9)-.42*noise(0,r.seed+9))
-    const edge=abs(w)-r.width*.5-9*noise(s*.013,r.seed+w*.004)-3*noise(s*.051,r.seed+5)
-    if(edge<best){best=edge;hit=r;off=w;run=s}
-  }
-  return {edge:best,river:hit,off,run}
-}
+let water=null
+const waters=()=>water??=survey(land,(d,l)=>{const p=roadPoint(d,l);return {x:p.x,z:p.z,a:heading(d)}})
+export const riverBank=(x,z)=>bankOf(waters(),x,z)
+export const riverList=()=>waters().rivers
+export const riverOutline=()=>outlines(waters())
 
 // Straight stretches of other roads at an interchange. Station s runs away
 // from an anchor on our own road, t to the right of it.
@@ -94,23 +44,26 @@ export function profileAt(list,s){
   return list.at(-1)[1]
 }
 
-// The two banks of each river as one closed outline, for the map.
-export function riverOutline(){
-  return courses().map(r=>{
-    const left=[],right=[]
-    for(let s=-1500;s<=1500;s+=40){
-      const bend=r.wander*(noise(s*.0021,r.seed)-noise(0,r.seed)+.42*noise(s*.0067,r.seed+9)-.42*noise(0,r.seed+9))
-      for(const [list,k] of [[left,-1],[right,1]]){
-        const t=bend+k*(r.width*.5+9*noise(s*.013,r.seed+k*r.width*.002))
-        list.push([r.x+r.ux*s+r.vx*t,r.z+r.uz*s+r.vz*t])
-      }
-    }
-    return left.concat(right.reverse())
-  })
-}
-
 const at=new Vector3()
 export const natural=(x,z)=>reliefs[land.terrain](x,z,riverBank,land)
+// Woods and fields as the country has them, with groves and clearings the
+// survey asks for: [station, offset, radius, strength].
+let groves=null,estates=null
+const spots=list=>(list??[]).map(([d,l,r,w=.6])=>{const p=roadPoint(d,l);return [p.x,p.z,r,w]})
+function spot(list,x,z,v){
+  for(const [X,Z,r,w] of list){
+    const dx=x-X,dz=z-Z,q=dx*dx+dz*dz
+    if(q<r*r)v+=(w-v)*(1-smooth(r*.55,r,Math.sqrt(q)))
+  }
+  return v
+}
+const wild=woods[land?.terrain],worked=crops[land?.terrain]
+export const grove=(x,z)=>spot(groves??=spots(land.groves),x,z,wild(x,z))
+export function crop(x,z){
+  estates??=spots(land.estates)
+  const v=worked?worked(x,z):0
+  return estates.length?spot(estates,x,z,v):v
+}
 // The abutment falls away under the first metres of a deck.
 function viaduct(d){
   const b=ranges(d,bridges,0)
@@ -178,9 +131,13 @@ export function landGround(d,l){
     if(a<-.4&&s>r.from+1&&s<r.to)under=min(under,h-.24*smooth(-.4,-1.4,a))
   }
   if(abs(l)>150)return min(ground,under)
+  // Over a bore the hill goes on, never thinner than its lining. Beside
+  // the ramp of an underpass walls hold the ground back.
+  if(ranges(d,tunnels,0))return max(ground,y+8.9-max(0,abs(l)-13)*.55)
+  if(land.trench&&ranges(d,land.trench,0)&&abs(l)>RAIL+.7)return max(ground,y-.05)
   const right=rightEdge(d)
   const a=l>0?l-right:-l-leftEdge
-  const slope=reliefs.banks[land.terrain]
+  const slope=banks[land.terrain]
   // Grass on the bank bulges and slumps a little between the culverts.
   const rough=a>1.2?.34*noise(d*.071,l*.24)*smooth(1.2,5,a):0
   const fill=y-.05-max(0,a)*slope.fill+rough,cut=y-.05+max(0,a-1.1)*slope.cut+rough*2
