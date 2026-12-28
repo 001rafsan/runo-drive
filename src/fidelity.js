@@ -14,7 +14,7 @@ export const profiles=Object.freeze([
   // High delivers full native resolution, crisp shadows and rich reflections.
   preset('High',   1,    4480000, .70,   384,1.06, 2560,  1.08,  1120,560, 960, 86,26.0,240,  1.45),
   preset('X-High', 1.08, 5600000, .80,   448,1.18, 3200,  1.24,  1280,640,1110,108,33.0,295,  1.66),
-  preset('Ultra',  1.17, 7200000, .92,   512,1.32, 4096,  1.44,  1440,720,1260,132,40.0,350,  1.92)
+  preset('Ultra',  1.17, 7200000, .92,   512,1.32, 4096,  1.44,  1440,720,1260,132,39.0,350,  1.92)
 ])
 // For phones and laptops that cannot hold Low: the same world with a nearer
 // horizon, fewer plants away from the road and smaller light maps. It is a
