@@ -20,11 +20,11 @@ import {clamp,tunnelShade,sections} from './route.js'
 import {Input} from './input.js'
 import {HUD} from './hud.js'
 import {Menu} from './menu.js'
-import {Duo} from './duo.js'
+import {Party} from './party.js'
 import {raceField,raceLevels} from './race.js'
 import {savedKeys} from './keys.js'
 import {backButton} from './back.js'
-import {chooseMap,currentMap,maps} from './maps.js'
+import {currentMap,maps,openMap} from './maps.js'
 import {tollMessage} from './lands/toll.js'
 import {land} from './lands/pick.js'
 import {turned,watchTurn} from './turn.js'
@@ -94,7 +94,6 @@ export class RunoDrive {
     }
     this.input=new Input(this)
     this.menu=new Menu(this)
-    this.duo=new Duo(this,staging)
     this.hideHud=false
     this.record=false
     this.fps=0
@@ -105,6 +104,7 @@ export class RunoDrive {
     this.resetStats()
     this.frame=this.frame.bind(this)
     this.dirty=true
+    this.party=new Party(this,staging)
   }
   async prepare(){
     const report=loaderProgress(loader,document.getElementById('loadMessage'),!!window.__stradaFiles)
@@ -136,16 +136,16 @@ export class RunoDrive {
       setTimeout(()=>loader.hidden=true,470)
     }
     this.ready=true
-    this.duo.ready()
+    this.party.ready()
     // The menu opens over the live road. W, the pedal or Drive starts at once.
-    if(!staging&&!this.menu.page)this.menu.show('pause')
+    if(!staging&&!this.menu.page&&!this.state.pair)this.menu.show('pause')
     if(!staging)backButton(this)
     if(staging||import.meta.env.DEV||params.has('diagnostics')){
       Object.assign(window,{game,state:this.state,app:this,ready:true})
       if(staging)this.installStudio()
     }
     if(!staging)requestAnimationFrame(this.frame)
-    const checkpoint=()=>this.state.pair?this.duo.checkpoint():this.journey.checkpoint(this.state,true)
+    const checkpoint=()=>this.state.pair?this.party.checkpoint():this.journey.checkpoint(this.state,true)
     addEventListener('pagehide',checkpoint)
     addEventListener('resize',()=>{this.plan=null;this.quality();game.resize();this.invalidate()})
     document.addEventListener('fullscreenchange',()=>{
@@ -214,9 +214,9 @@ export class RunoDrive {
   travel(id){
     const map=maps.find(m=>m.id===id)
     if(!map||map===currentMap)return this.menu.build()
+    if(this.party.room)return this.party.chooseMap(id)
     this.journey.checkpoint(this.state,true)
-    chooseMap(id)
-    location.reload()
+    openMap(id)
   }
   save(){
     if(staging)return
@@ -236,7 +236,7 @@ export class RunoDrive {
     this.sectors.result=null
     this.record=false
     this.game.crashes.reset()
-    this.hud.peer('')
+    this.hud.peer(null)
     this.hud.expire(Infinity)
     this.game.trails.reset()
     this.game.leaves.reset()
@@ -275,6 +275,7 @@ export class RunoDrive {
     this.game.car.setPaint(this.prefs.paints[id])
     this.state.railPaint=paint(this.prefs.paints[id]).toArray()
     this.game.car.setDesign(this.prefs.designs[id])
+    this.party.dress()
   }
   setPaint(){
     this.applyDesign()
@@ -299,7 +300,7 @@ export class RunoDrive {
   }
   applyPrefs(){
     const p=this.prefs,g=this.game,s=this.state
-    const light=s.pair&&this.duo.setup||p
+    const light=s.pair&&this.party.setup||p
     const style=['journey','afternoon','sunset'][light.sky]
     if(g.rig.style!==style||g.rig.weather!==light.weather)g.force=true
     s.weather=g.rig.weather=light.weather
@@ -386,7 +387,7 @@ export class RunoDrive {
     if(name==='recover')s.recover()
     if(name==='upshift'||name==='downshift')s.paddle(name==='upshift'?1:-1)
     if(name==='pilot'){
-      if(s.competing)this.hud.toast('Cruise is off during races')
+      if(s.competing||s.pair?.race)this.hud.toast('Cruise is off during races')
       else if(s.racing)this.hud.toast('Cruise is off during time trials')
       else s.toggleCruise()
     }
@@ -433,7 +434,7 @@ export class RunoDrive {
     if(type==='pilot')this.audio.cue(data?'confirm':'back')
     if(type==='split')hud.toast(this.sectors.notice(s,this.trial,this.prefs.rival),3)
     if(type==='finish'){
-      if(s.pair){this.menu.show('duoFinish');return}
+      if(s.pair){this.party.finish();return}
       if(s.racing&&s.valid&&(!this.prefs.best||s.timing<this.prefs.best)){
         this.record=true;this.prefs.best=s.timing;this.save()
       }
@@ -480,11 +481,11 @@ export class RunoDrive {
     const seconds=this.last?(now-this.last)*.001:0
     this.last=now
     const input=this.input.read()
-    if(s.pair)this.duo.tickGate()
+    if(s.pair){this.party.tickGate();this.party.tick(now)}
     if(g.look.update(input,seconds,!!this.menu.page,this.reducedMotion.matches))this.invalidate()
     const parked=!s.pair&&!s.time&&!s.started&&!s.autopilot&&s.rain<.01&&
       !input.brake&&!input.hand&&!input.throttle&&!input.turn
-    const still=!!this.menu.page||parked||this.duo.locked
+    const still=!!this.menu.page||parked
     if(this.still!==still){
       this.still=still
       this.dirty=true
@@ -498,7 +499,8 @@ export class RunoDrive {
         const budget=TICK/impactRate(s)
         if(this.step<budget)break
         this.step-=budget
-        s.tick(input)
+        if(this.party.locked)this.party.hold(s)
+        else s.tick(input)
         this.input.feedback.sample(s,TICK)
         if(s.racing)this.trial.tick(s)
         if(s.wrecked&&s.wreckTime>wreckDuration)s.recover()
@@ -513,7 +515,7 @@ export class RunoDrive {
       else{this.fps=0;this.resetStats()}
       this.audio.update(s)
       if(!this.hud.root.hidden){
-        if(s.pair&&now>=this.hud.nextMap)this.hud.peer(this.duo.status())
+        if(s.pair&&now>=this.hud.nextMap)this.hud.peer(this.party.rows(),this.party.elapsed)
         this.hud.update(s,now,this.fps)
       }
     }else{
@@ -533,6 +535,7 @@ export class RunoDrive {
     const measure=!still&&this.prefs.dynamic&&this.workTimer.begin()
     try{g.draw(s,s.time,this.menu.page?this.menu.orbit:null,still)}
     finally{if(measure)this.workTimer.end()}
+    this.hud.names(s.pair&&!this.menu.page?s.pair.peers:null,g,s)
   }
 }
 

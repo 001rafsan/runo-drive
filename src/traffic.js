@@ -267,11 +267,15 @@ export function updateTraffic(s,dt){
   const near=s.nearby
   near.length=0
   if(s.pair){
-    const t=s.pair.peer
+    const {peers}=s.pair
     s.pair.step(s,dt)
-    s.traffic[0]=t
-    s.traffic.length=1
-    if(t.active&&abs(t.d-s.d)<570)near.push(t)
+    s.traffic.length=peers.length
+    for(let i=0;i<peers.length;i++){
+      const t=s.traffic[i]=peers[i]
+      if(t.active&&abs(t.d-s.d)<570)near.push(t)
+    }
+    // The contact loop stops at the first car out of reach.
+    if(near.length>1)near.sort((a,b)=>abs(a.d-s.d)-abs(b.d-s.d))
     return
   }
   if(!s.trafficEnabled||s.racing){

@@ -3,7 +3,9 @@
   "private": true,
   "version": "2.0.0",
   "type": "module",
-  "engines": { "node": ">=22.5.0" },
+  "engines": {
+    "node": ">=22.5.0"
+  },
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "vite build && node tools/pack.mjs",
@@ -19,6 +21,7 @@
     "linkedom": "0.18.15",
     "playwright-core": "^1.66.1",
     "vite": "7.3.8",
-    "wrangler": "^4.176.2"
+    "wrangler": "^4.176.2",
+    "ws": "^8.23.1"
   }
 }

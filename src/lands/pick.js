@@ -16,7 +16,8 @@ function wanted(){
     const name=typeof self==='undefined'?'':self.name
     return typeof name==='string'&&name.startsWith('rider:')?name.slice(6):null
   }
-  try{return new URLSearchParams(location.search).get('map')||localStorage.getItem(mapKey)}catch{return null}
+  // An invitation names the road, so that a friend loads the right one.
+  try{return new URLSearchParams(location.hash.slice(1)).get('map')||new URLSearchParams(location.search).get('map')||localStorage.getItem(mapKey)}catch{return null}
 }
 export const land=lands.find(v=>v.id===wanted())??null
 // Records, ghosts and the bookmark belong to one road.

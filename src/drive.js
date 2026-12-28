@@ -98,7 +98,7 @@ export class Drive {
     this.penalty+=penalty
     // Search backwards, never skip metres of the timed course. Stay in
     // the forward lane and clear both wrecks and following traffic.
-    const l=WIDE?clamp(Math.round(this.l/3.2),-2,2)*3.2:this.pair?.host?-1.786:1.786
+    const l=WIDE?clamp(Math.round(this.l/3.2),-2,2)*3.2:this.pair?.lane??1.786
     let d=this.d
     for(let i=0;i<21;i++){
       const occupied=this.nearby.some(t=>{
@@ -125,7 +125,7 @@ export class Drive {
     this.event('recover',{penalty})
   }
   toggleCruise(){
-    if(this.racing||this.competing||this.finished||this.wrecked)return false
+    if(this.racing||this.competing||this.pair?.race||this.finished||this.wrecked)return false
     this.autopilot=!this.autopilot
     this.passing=null
     this.nextPlan=0
@@ -245,7 +245,7 @@ export class Drive {
       this.updateTraffic(h)
       for(const other of this.nearby){
         if(abs(other.d-this.d)>5.49)break
-        if(!other.finished&&(!other.remote||this.pair?.solid))vehicleContact(this,other)
+        if(!other.finished&&(!other.remote||this.pair?.touch(other)))vehicleContact(this,other)
       }
       barrierContact(this)
       this.lat=this.vel*sin(this.yaw)+this.sideVel*cos(this.yaw)

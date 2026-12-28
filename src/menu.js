@@ -48,7 +48,7 @@ const titles={
   route:['কোথা থেকে শুরু','Where to start'],lookouts:['দেখার জায়গা','Scenic starts'],viewpoint:['দেখার জায়গা','Scenic start'],travel:['এখান থেকে শুরু','Start here'],
   bookmark:['আগের জায়গা থেকে','Continue saved drive'],standings:['কে কোথায়','Standings'],splits:['ধাপে ধাপে সময়','Sector times'],
   trial:['টাইম ট্রায়াল','Time trial'],endTrial:['ট্রায়াল ছাড়বে?','Leave trial'],endRace:['রেস ছাড়বে?','Leave race'],restart:['আবার শুরু?','Restart'],
-  finish:['পৌঁছে গেছ','Finish'],duoFinish:['পৌঁছে গেছ','Finish'],exitPair:['একসাথে চলা শেষ?','End drive']
+  finish:['পৌঁছে গেছ','Finish'],crewFinish:['ফলাফল','Results'],exitPair:['রুম ছাড়বে?','Leave the room']
 }
 // Where the live camera stands for each kind of page.
 const views={
@@ -208,8 +208,6 @@ export class Menu {
   back(){
     if(!this.page)return
     if(this.capture){this.capture=null;this.build();return}
-    if(this.page==='lobby')this.app.duo.closeWaiting()
-    if(this.page==='duoFinish'){this.app.duo.disconnect();return}
     if(this.history.length){
       const [p,i]=this.history.pop()
       this.show(p,i)
@@ -287,12 +285,9 @@ export class Menu {
         (event||s.pair?'':go('freeNow','এখান থেকে চালাও · Drive here','resume')+row('route','কোথা থেকে শুরু · Pick a start','pin')+(lookouts.length?row('lookouts','দেখার জায়গা · Scenic starts','view'):''))+
         row('race','রেস · Road race','chequers')
     }
-    if(this.page==='lobby')sheet=this.app.duo.markup(adjust)
-    if(this.page==='duoFinish'||this.page==='exitPair'){
-      const done=this.page==='duoFinish'
-      sheet='<p class="detail">'+(done?'You reached '+finishName+'. Stay connected while the others finish, or leave the drive.':'You will return to solo mode. The others keep driving.')+'</p>'+
-        (done?'':row('resume','Keep driving','resume'))+row('duo-leave','Leave the drive','close')
-    }
+    if(this.page==='lobby')sheet=this.app.party.markup(adjust)
+    if(this.page==='crewFinish')sheet=this.app.party.results()
+    if(this.page==='exitPair')sheet='<p class="detail">তুমি বের হলে বাকিরা চালাতে থাকবে। একই কোড দিয়ে আবার ঢোকা যাবে।</p>'+go('resume','চালিয়ে যাও · Keep driving','resume')+row('crew-leave','রুম ছাড়ো · Leave the room','close')
     if(this.page==='controls')sheet=this.keyPage()
     if(this.page==='settings')sheet=preferenceRows(this.app,labels,this.group)
     if(this.page==='route'){
@@ -334,7 +329,7 @@ export class Menu {
       // the strip goes on.
       else if(again){const on=again.querySelector('.on');if(on)again.scrollLeft=on.offsetLeft-(again.clientWidth-on.offsetWidth)/2}
     }
-    if(this.page==='lobby')this.app.duo.bind()
+    if(this.page==='lobby')this.app.party.bind()
     if(this.page==='route')drawRoute(s,p.imperial,mark)
     this.items=Array.from(this.root.querySelectorAll('.item'))
     // Rows of neighbours for the arrow keys and the controller.
@@ -358,11 +353,13 @@ export class Menu {
     return Math.max(0,j)
   }
   hub(event,locked,mark){
-    const {state:s,prefs:p,duo}=this.app,id=s.carId
+    const {state:s,prefs:p,party}=this.app,id=s.carId
     if(s.pair)return this.plate(true)+'<div class="dock">'+line(
       tile('resume','resume','চালিয়ে যাও','Continue','go')+
-      (duo.canRegroup?tile('duo-regroup','duo','বন্ধুর কাছে','Regroup'):'')+tile('photo','photo','ছবি','Photo')+
-      tile('settings','settings','সেটিংস','Settings')+tile('controls','controls','কন্ট্রোল','Controls')+tile('exitPair','close','বের হও','End drive'),'tiles')+'</div>'
+      tile('crewFinish','chequers','অবস্থান','Standings')+
+      (party.canRegroup?tile('crew-regroup','duo','বন্ধুর কাছে','Regroup'):'')+
+      (party.lead?tile('crew-end','duo','রুমে ফেরো','Room'):party.setup.race?'':tile('crew-out','car','গাড়ি বদলাও','Garage'))+
+      tile('settings','settings','সেটিংস','Settings')+tile('photo','photo','ছবি','Photo')+tile('exitPair','close','বের হও','Leave'),'tiles')+'</div>'
     const driving=s.started&&!s.finished
     const chips=[
       mark?chip('bookmark','pin','আগের জায়গা',this.km(mark)):'',
@@ -379,7 +376,7 @@ export class Menu {
         (locked?'':tile('garage','car','গ্যারেজ','Garage')+tile('workshop','tune','মডিফাই','Modify'))+
         (s.competing?tile('standings','chequers','অবস্থান','Place '+s.race.place+' / '+s.race.total):event?'':tile('race','chequers','রেস','Race'))+
         tile('maps','pin','ম্যাপ','Maps')+
-        (!event&&duo.online?tile('lobby','duo','বন্ধু','Friends'):'')+
+        (!event&&party.online?tile('lobby','duo',party.room?'রুম · '+party.count+' জন':'বন্ধু','Friends'):'')+
         tile('settings','settings','সেটিংস','Settings'),'tiles')+'</div>'
   }
   plate(locked){
@@ -547,12 +544,12 @@ export class Menu {
       }
       return
     }
-    if(name.startsWith('duo-')){
+    if(name.startsWith('crew-')){
       app.audio.cue('tap')
-      await app.duo.act(name.slice(4),step)
+      await app.party.act(name.slice(5),step)
       return
     }
-    if(name==='lobby'&&(event||s.pair||!app.duo.online))return
+    if(name==='lobby'&&(event||s.pair||!app.party.online))return
     if(s.pair&&(['set-traffic','set-sky','set-weather','set-cinematic','set-rival','garage','workshop','maps','route','race','trial','restart','restartNow','raceNow','freeNow','trialNow','carPrev','carNext'].includes(name)||/^(car|map|sector|fit)-/.test(name)))return
     if(name==='select'){
       const b=this.items?.[this.index]

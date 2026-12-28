@@ -77,6 +77,7 @@ export class HUD{
         <span id="units">km/h</span>
         <div class="assists"><span id="abs">ABS</span><span id="driveMode">Tour</span><span id="tcs">TCS</span></div>
       </div>
+      <div id="names" aria-hidden="true"></div>
       <strong id="duoCount" hidden aria-live="polite"></strong>
       <button class="signal" id="signal" aria-live="polite" data-do="recover" hidden disabled></button>
       `+touchLayout()
@@ -105,11 +106,47 @@ export class HUD{
     this.camera=p.camera
     this.nextMap=0
   }
-  peer(value){
-    const partner=$('partner')
-    text(partner,value)
-    partner.hidden=!value
-    if(!value)$('duoCount').hidden=true
+  // The friends on this road: place, name and how far away.
+  peer(rows,elapsed=0){
+    const list=$('partner')
+    list.hidden=!rows?.length
+    this.elapsed=elapsed
+    if(!rows){$('duoCount').hidden=true;this.names(null);return}
+    while(list.children.length>rows.length)list.lastChild.remove()
+    while(list.children.length<rows.length)list.append(document.createElement('div'))
+    rows.forEach((r,i)=>{
+      const el=list.children[i]
+      if(el.childElementCount!==3)el.innerHTML='<i></i><b></b><span></span>'
+      const [dot,name,gap]=el.children
+      dot.style.background=r.colour
+      text(dot,r.place?String(r.place):'')
+      text(name,r.name);text(gap,r.text)
+    })
+  }
+  // A name over every friend's car, where the picture shows it.
+  names(peers,game,s){
+    const box=$('names')
+    let n=0
+    if(peers)for(const t of peers){
+      const gap=Math.abs(t.d-s.d)
+      if(!t.active||gap>240)continue
+      const car=game.trafficPool.get(t)
+      if(!car)continue
+      const p=(this.spot??=car.position.clone()).copy(car.position)
+      p.y+=isBike(t.id)?1.95:1.72
+      p.project(game.camera)
+      if(p.z>1||p.z<-1||Math.abs(p.x)>1.05||Math.abs(p.y)>1.05)continue
+      const {clientWidth:w,clientHeight:h}=game.canvas
+      const el=box.children[n]??box.appendChild(document.createElement('span'))
+      n++
+      text(el,t.name)
+      el.hidden=false
+      el.style.setProperty('--c',t.colour)
+      el.style.zIndex=String(300-Math.round(gap))
+      el.style.opacity=clamp(1.35-gap/200,.25,1).toFixed(2)
+      el.style.transform='translate('+((p.x*.5+.5)*w).toFixed(1)+'px,'+((.5-p.y*.5)*h).toFixed(1)+'px) translate(-50%,-100%) scale('+clamp(1.08-gap/300,.62,1).toFixed(2)+')'
+    }
+    for(;n<box.children.length;n++)box.children[n].hidden=true
   }
   toast(value,seconds=2){
     text($('now'),value)
@@ -129,14 +166,14 @@ export class HUD{
     const section=stageAt(s.d)
     const dest=Math.min(LENGTH,(section+1)*STAGE)
     const v=s.kmh*(this.imperial?.621371:1)
-    const racing=s.competing&&s.race
+    const racing=s.competing&&s.race||s.pair?.race
     if(this.current!==section||this.mode!==s.mode){
       this.current=section;this.mode=s.mode
       text($('place'),sections[section].name)
       text($('next'),sections[section+1]?.name||finishName)
       $('timer').hidden=!(s.racing||racing)
       $('standing').hidden=!racing
-      text($('discipline'),racing?'Road race':'Time trial')
+      text($('discipline'),racing?s.pair?'Friends race':'Road race':'Time trial')
       this.root.classList.toggle('inEvent',!!(racing||s.racing))
       this.nextMap=0
     }
@@ -155,12 +192,12 @@ export class HUD{
       if(!$('fps').hidden)text($('fps'),fps>0?Math.round(fps)+' FPS':'— FPS')
     }
     if(racing){
-      text($('chrono'),timeStr(s.timing))
+      text($('chrono'),timeStr(s.pair?this.elapsed:s.timing))
       const first=racing.place===1,gap=first?racing.behind:racing.ahead
       text($('rank'),String(racing.place))
       text($('field'),'/ '+racing.total)
       $('rival').classList.toggle('ahead',first)
-      text($('rival'),s.started&&gap!=null?(first?'Lead  ':'Next  ')+lengthLabel(gap,this.imperial):'')
+      text($('rival'),s.started&&gap!=null&&gap>=0?(first?'Lead  ':'Next  ')+lengthLabel(gap,this.imperial):'')
       text($('penalty'),'')
     }else if(s.racing){
       text($('chrono'),timeStr(s.timing))
