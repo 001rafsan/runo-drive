@@ -4,7 +4,7 @@ import {Feedback} from './feedback.js'
 import {keyMap} from './keys.js'
 import {Tilt} from './tilt.js'
 
-const menuKeys=new Set(['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','KeyC','KeyF','KeyG','KeyP','ArrowUp','ArrowDown','ArrowLeft','ArrowRight',
+const menuKeys=new Set(['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','KeyC','KeyF','KeyG','KeyH','KeyP','ArrowUp','ArrowDown','ArrowLeft','ArrowRight',
   'Space','Enter','Escape','Backspace','Equal','Minus','NumpadAdd','NumpadSubtract'])
 // Controller buttons: the code used by the menus and the command on the road.
 const padButtons=['Space','Escape','KeyR','KeyC',null,null,null,null,'KeyP','Escape','KeyV',null,'ArrowUp','ArrowDown','ArrowLeft','ArrowRight']

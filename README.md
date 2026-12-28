@@ -54,6 +54,8 @@ Three.js and the QR code generator keep their own licences ([THREE-LICENSE.txt](
 
 `W` drive · `A` `D` steer · `S` brake and reverse · `Space` handbrake · `C` camera · `V` cruise · `P` photo mode · `R` recover · `Esc` menu · `Backspace`, `Alt+E` or `Alt+←` back · `Q` `E` change car in the menu. Every key can be changed under Controls. Gamepads work. On a phone the wheel and pedals are on the screen, or steer by tilting it.
 
+In photo mode `H` (or the size button) chooses 8K, 4K or QHD; a device that cannot hold the size saves the next smaller one. The start and pause pages have a switch for Ultra graphics; the usual picture is unchanged.
+
 ## Run it
 
 ```

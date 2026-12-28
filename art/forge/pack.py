@@ -1,6 +1,6 @@
 # copies the finished cars into the game with their ids, and splits out the wheel styles
 import struct,shutil,sys,os
-M='C:/Users/SOWDA/Documents/UNO N/runo-drive/public/models/'
+import os;M=os.path.expanduser('~').replace(os.sep,'/')+'/Documents/UNO N/runo-drive/public/models/'
 ids=dict(v10=6,w16=7,w16w=8,v12=9,civ=10,mk2=11)
 for k,i in ids.items():
     for l in('','-lite'):

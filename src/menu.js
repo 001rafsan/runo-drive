@@ -1,5 +1,6 @@
 import {groups,preferenceRows,touchLabels,adjustVolume,lockReason,visibleGroups} from './settings.js'
-import {qualityNames} from './fidelity.js'
+import {qualityNames,ULTRA} from './fidelity.js'
+import {shotSizes} from './shot.js'
 import {difficultyNames,raceLevels} from './race.js'
 import {raceTable,raceResult} from './classification.js'
 import {icon,brand} from './icons.js'
@@ -115,6 +116,8 @@ export class Menu {
     this.app=app
     this.root=$('overlay')
     this.index=0;this.page='';this.history=[];this.group=0;this.slot='paint';this.capture=null
+    // Photos: 8K on a computer, 4K to begin with on a phone.
+    this.shot=coarse()?1:0
     this.root.addEventListener('input',e=>{
       if(e.target.type==='color')this.act('hex-'+e.target.value.slice(1))
       else adjustVolume(this,e.target,false)
@@ -316,6 +319,7 @@ export class Menu {
       const focus=seated?cabinFocus:focusLabels
       this.root.innerHTML='<button class="backKey" data-action="back" aria-label="Back">'+icon('left',26)+'</button><div class="tip">'+title+' &nbsp; · &nbsp; Scroll or pinch to zoom</div>'+
         '<div class="focusRing"><button data-action="aperture" aria-label="Aperture" title="Aperture (F)">'+icon('iris',18)+apertures[this.orbit.aperture]+'</button>'+
+        '<button data-action="shot" aria-label="Photo size" title="Photo size (H)">'+icon('photo',17)+shotSizes[this.shot][0]+'</button>'+
         (this.orbit.aperture?'<button data-action="focus" aria-label="Focus distance" title="Focus distance (G)">'+icon('view',17)+focus[this.orbit.focus]+'</button>':'')+'</div><div class="hints">'+
         ['front','set-sky','download','back'].map((a,i)=>'<button data-action="'+a+'">'+icon(['view','sun','save','close'][i])+' '+['Camera','Light','Save photo','Exit'][i]+'</button>').join('')+'</div>'
     }else{
@@ -370,7 +374,8 @@ export class Menu {
       event||driving?chip('restart','restart','আবার শুরু'):'',
       s.racing?chip('endTrial','close','ট্রায়াল ছাড়ো'):s.competing?chip('endRace','close','রেস ছাড়ো'):chip('trial','timer','টাইম ট্রায়াল'),
       s.sectorTimes.length?chip('splits','flag','ধাপে ধাপে সময়'):'',
-      chip('photo','photo','ছবি তোলো'),chip('controls','controls','কন্ট্রোল')
+      chip('ultra','settings',p.quality===ULTRA?'আল্ট্রা গ্রাফিক্স: চালু':'আল্ট্রা গ্রাফিক্স'),
+      chip('photo','photo','8K ছবি তোলো'),chip('controls','controls','কন্ট্রোল')
     ]
     return this.plate(locked)+(locked?'':line('<button class="item turnKey prev" data-action="carPrev" aria-label="Previous vehicle" title="Q">'+icon('left',30)+'</button><button class="item turnKey next" data-action="carNext" aria-label="Next vehicle" title="E">'+icon('arrow',30)+'</button>','turnKeys'))+
       '<div class="dock">'+line(chips.join(''),'chips')+line(
@@ -508,6 +513,7 @@ export class Menu {
     if(this.page==='photo'&&(code==='KeyF'||code==='KeyG')){
       this.act(code==='KeyF'?'aperture':'focus');return
     }
+    if(this.page==='photo'&&code==='KeyH'){this.act('shot');return}
     if(code==='KeyC'&&(this.page==='photo'||showroom(this.page))){this.act('front');return}
     if((code==='KeyQ'||code==='KeyE')&&['pause','garage'].includes(this.page)){this.act(code==='KeyQ'?'carPrev':'carNext');return}
     if(code==='KeyW'&&this.page==='pause'){this.act('resume');return}
@@ -581,6 +587,17 @@ export class Menu {
       const n=name==='focus'?(this.orbit.seat?cabinFocus:focusLabels).length:apertures.length
       this.orbit[name]=(this.orbit[name]+step+n)%n
       this.build();app.invalidate();app.audio.cue('tap');return
+    }
+    if(name==='shot'){
+      if(this.page!=='photo'||app.saving)return
+      this.shot=(this.shot+step+shotSizes.length)%shotSizes.length
+      this.build();app.audio.cue('tap');return
+    }
+    // One touch between the usual picture and the finest one.
+    if(name==='ultra'){
+      p.quality=p.quality===ULTRA?0:ULTRA
+      if(p.quality&&p.lite===1)p.lite=0
+      app.applyPrefs();this.build();app.audio.cue('confirm');return
     }
     if(name==='front'){
       if(this.page==='photo'){

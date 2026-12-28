@@ -25,6 +25,7 @@ import {raceField,raceLevels} from './race.js'
 import {savedKeys} from './keys.js'
 import {backButton} from './back.js'
 import {currentMap,maps,openMap} from './maps.js'
+import {shotSizes,sizeHeld} from './shot.js'
 import {tollMessage} from './lands/toll.js'
 import {land} from './lands/pick.js'
 import {turned,watchTurn} from './turn.js'
@@ -346,23 +347,35 @@ export class RunoDrive {
     const button=this.menu.root.querySelector('[data-action="download"]')
     const label=button?.innerHTML
     const name=sections[Math.min(sections.length-1,s.sector)].name
-    const pixels=matchMedia('(pointer:coarse)').matches?2073600:3686400
     this.saving=true
     if(button){button.disabled=true;button.textContent='Exposing…'}
     try{
-      g.resize(pixels)
-      g.draw(s,s.time,{...orbit},true)
+      // The chosen size, or the next smaller one this device can hold.
+      let size
+      for(const [title,side] of shotSizes.slice(this.menu.shot)){
+        if(side>g.r.capabilities.maxTextureSize)continue
+        g.r.getContext().getError()
+        g.resize(1e9,side)
+        g.draw(s,s.time,{...orbit},true)
+        size=title
+        if(sizeHeld(g.r,canvas,side*Math.min(1,g.width/g.height)))break
+        size=null
+      }
+      if(!size)throw new Error('No photo size fits')
+      if(this.lost)return
       // One GPU submission per refresh keeps large captures responsive.
-      for(let i=1;i<stillSamples(orbit,true);i++){
+      const count=stillSamples(orbit,true)
+      for(let i=1;i<count;i++){
+        if(button)button.textContent=size+' · '+Math.round(i/count*100)+'%'
         await new Promise(resolve=>requestAnimationFrame(resolve))
         if(this.lost||this.menu.page!=='photo'||this.menu.orbit!==orbit||g.force)return
         g.refine(s,i)
       }
-      const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'))
+      const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.95))
       if(!blob)throw new Error('Empty image')
       const a=document.createElement('a')
       a.href=URL.createObjectURL(blob)
-      a.download='Rafsan Rider - '+name+' - '+Date.now()+'.png'
+      a.download='Rafsan Rider - '+name+' - '+size+' '+canvas.width+'x'+canvas.height+' - '+Date.now()+'.jpg'
       a.click()
       setTimeout(()=>URL.revokeObjectURL(a.href),3000)
     }catch(error){
