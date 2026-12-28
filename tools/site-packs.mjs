@@ -16,10 +16,13 @@ const sets=[
   ['settlements',['villages.bin']],
   ['shores',['riva.bin']],
   ['falco',['1.car']],
-  ['strale',['2.car']]
+  ['strale',['2.car']],
+  // Our own cars and motorcycles, each on its own: only what is driven or met is fetched.
+  ...Array.from({length:10},(_,i)=>i+6).flatMap(id=>[['car'+id,[id+'.car']],['lite'+id,[id+'-lite.car']]]),
+  ['rider',['rider.car']],['riderlite',['rider-lite.car']]
 ]
 export async function buildPacks(root){
-  const files={},groups=[],content=new Map(),hints=[]
+  const files={},groups=[],content=new Map(),hints=[],cars={}
   let total=0,transfers=0
   for(const [id,names] of sets){
     const paths=names.map(n=>'models/'+n)
@@ -39,13 +42,15 @@ export async function buildPacks(root){
     groups.push(['./'+file,data.length,paths.length])
     total+=data.length
     transfers+=z.length
-    if(!['viaggio','falco','strale'].includes(id))hints.push([id,file])
+    if(/^car\d+$/.test(id))cars[id.slice(3)]=file
+    else if(!/^(viaggio|falco|strale|rider|lite\d+|riderlite)$/.test(id))hints.push([id,file])
   }
   // Everybody needs these at once; the rest belongs to the mountain road
   // and is only fetched early by somebody who is going to drive there.
   const always=['start','traffic']
   const manifest={files,groups,early:{
-    all:[...hints.filter(([id])=>always.includes(id)).map(v=>v[1]),'models/cockpit.bin'],
+    all:hints.filter(([id])=>always.includes(id)).map(v=>v[1]),
+    cars,cabin:'models/cockpit.bin',
     home:[...hints.filter(([id])=>!always.includes(id)).map(v=>v[1]),'models/tunnels.bin','models/bridges.bin','models/lago.bin']
   }}
   const markup=[

@@ -53,3 +53,24 @@ test('Upgrading an existing handheld source keeps the texture reference and free
   assert.equal(closed,1)
   assert.equal(disposed,2)
 })
+
+test('A phone fetches the reduced file of every distant picture, and the full one only for a better picture',async()=>{
+  const {statSync}=await import('node:fs')
+  const asked=[],sizes={luce:3072,tramonto:3072,aretes:4096,treeline:1024,villages:1536,stella:1024,bridges:768,forte:768,tunnels:1024}
+  const source={loadAsync:async url=>{asked.push(url);const name=url.match(/(\w+)\.avif$/)[1];return {width:sizes[name]*(url.includes('/half/')?1:2),height:8}}}
+  const bank=new SurfaceImages(true,0,8192,()=>{},source)
+  for(const name of Object.keys(sizes)){
+    const t=await bank.load(name+'.webp')
+    assert.equal(asked.at(-1),'./surface/half/'+name+'.avif')
+    assert.equal(t.image.width,sizes[name]);assert.equal(t.flipY,true)
+    assert.ok(statSync('public/surface/half/'+name+'.avif').size<.45*statSync('public/surface/'+name+'.avif').size)
+  }
+  const n=asked.length
+  bank.select(3);clearTimeout(bank.timer);await bank.refresh()
+  assert.ok(asked.slice(n).every(url=>!url.includes('half')))
+  assert.equal(bank.items[0].texture.image.width,6144)
+  // A computer never asks for them.
+  asked.length=0
+  await new SurfaceImages(false,0,8192,()=>{},source).load('luce.webp')
+  assert.deepEqual(asked,['./surface/luce.avif'])
+})

@@ -967,6 +967,9 @@ export function cabinDepthGeometry(geometry){
   z.setIndex(new T.BufferAttribute(opaque.subarray(0,count),1))
   return z
 }
+// Stands in until the real one has been fetched. Never visible.
+export const absentCockpit=()=>({ready:false,root:new T.Group(),sunMap:null,imperial:false,hands:true,
+  repair(){},impact(){},update(){},moveEye(){},reflect(){}})
 export async function loadCockpit(u){
   const map=typeof Image==='undefined'?null:new Image()
   if(map){map.decoding='async';map.src=asset('./surface/relief.webp')}

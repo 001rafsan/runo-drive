@@ -33,7 +33,7 @@ const picture=id=>'<img alt="" loading="lazy" decoding="async" src="'+asset('./c
 const labels={
   ...touchLabels,
   layout:['Full','Minimal'],difficulty:difficultyNames,
-  quality:qualityNames,frameLimit:['60 FPS','30 FPS','Display'],
+  quality:qualityNames,lite:['নিজে থেকে','চালু','বন্ধ'],frameLimit:['60 FPS','30 FPS','Display'],
   sky:['Journey','Afternoon','Sunset'],weather:weatherNames,
   camera:['Chase','Wide','Hood','Bumper','Cockpit'],
   track:tracks,assist:['Tour','Sport'],gearbox:['Automatic','Paddles'],rival:['Auto','Pace car','Off']
@@ -190,7 +190,9 @@ export class Menu {
     $('hud').hidden=true
     this.root.className=page+(showroom(page)?' showroom':page==='photo'?'':' reading')
     if(page==='photo'){
-      this.photoIndex=this.app.prefs.camera===4&&!isBike(this.app.state.carId)?interiorFirst:0
+      const riding=isBike(this.app.state.carId)
+      if(!riding)this.app.cabin?.()
+      this.photoIndex=this.app.prefs.camera===4&&!riding&&this.app.game?.cockpit?.ready!==false?interiorFirst:0
       this.orbit=photoView(this.photoIndex,kitOf(this.app.state.carId))
     }else if(showroom(page)){
       // Keep the driver's own angle while moving between the car pages.
@@ -583,7 +585,7 @@ export class Menu {
     if(name==='front'){
       if(this.page==='photo'){
         if(app.saving)return
-        const count=isBike(s.carId)?interiorFirst:photoCount
+        const count=isBike(s.carId)||app.game.cockpit?.ready===false?interiorFirst:photoCount
         this.photoIndex=(this.photoIndex+1)%count
         this.orbit=photoView(this.photoIndex,kitOf(s.carId),this.orbit)
         this.build()

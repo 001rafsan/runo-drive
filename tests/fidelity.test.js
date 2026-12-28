@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {profiles,qualityNames,pixelBudget,screenScale} from '../src/fidelity.js'
+import {profiles,qualityNames,pixelBudget,screenScale,light,LIGHT,viewAt,chosen,strain,TIRED,renderPixelCap} from '../src/fidelity.js'
+import {resolutionPlan} from '../src/driving-resolution.js'
 import {Landscape} from '../src/landscape.js'
 import {CHUNK,LENGTH,terrainHeight} from '../src/route.js'
 import {cuts} from '../src/verge-ground.js'
@@ -67,4 +68,31 @@ test('The outer bank reaches the water before the last survey edge, including fo
     assert(terrainHeight(d,-167)<3)
     for(let j=14;j<cuts.length;j++)assert(Number.isFinite(terrainHeight(d,-cuts[j])))
   }
+})
+
+test('the light mode is cheaper than Low in every respect and keeps a sharp enough picture', () => {
+  const low=profiles[1]
+  for(const key of ['pixels','mirror','probe','air','shadow','density','ahead','back','forest','crown','limbs','stone','verge'])assert.ok(light[key]<low[key],key)
+  assert.equal(viewAt(LIGHT),light)
+  assert.equal(viewAt(3),profiles[3])
+  assert.equal(viewAt(99),profiles[0])
+  // Shadows and the road ahead must still cover a braking distance.
+  assert.ok(light.ahead>600&&light.sight<light.ahead)
+  const plan=resolutionPlan(light,844,390,3,60)
+  assert.ok(plan.floor<resolutionPlan(profiles[0],844,390,3,60).floor*1.05)
+  const factor=screenScale(844,390,3,plan.floor,renderPixelCap(light,true))
+  assert.ok(844*factor>480,'the smallest picture is still '+Math.round(844*factor)+' wide')
+})
+
+test('the switch decides, and only four slow stretches at the smallest picture turn it on', () => {
+  assert.equal(chosen({lite:0,quality:3}),3)
+  assert.equal(chosen({lite:1,quality:3}),LIGHT)
+  assert.equal(chosen({lite:2,quality:0}),0)
+  let n=0
+  for(let i=0;i<TIRED;i++)n=strain(n,31,60,.5,.5)
+  assert.equal(n,TIRED)
+  assert.equal(strain(3,58,60,.5,.5),0,'one good stretch starts the count again')
+  assert.equal(strain(3,31,60,.7,.5),0,'pixels can still be given up')
+  assert.equal(strain(3,0,60,.5,.5),0,'nothing was measured')
+  assert.equal(strain(3,29,30,.5,.5),0,'thirty frames are fine when thirty were asked for')
 })

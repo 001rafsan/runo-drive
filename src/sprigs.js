@@ -110,6 +110,11 @@ export async function loadSprigs(u,habitat){
   const pool=[],hosts=[]
   let last=-Infinity,density=1,omni=false
   function update(nature,all=false,force=false){
+    if(nature.view?.lean){
+      for(const m of draw){m.count=0;m.visible=false}
+      last=-Infinity
+      return
+    }
     if(!force&&nature.last===last&&density===nature.density&&omni===all)return
     last=nature.last;density=nature.density;omni=all
     const factor=Math.min(1,Math.max(.69,density)),reach=17.85*factor+6.65

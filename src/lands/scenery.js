@@ -16,6 +16,7 @@ import {formGeometry} from './packet.js'
 
 const {abs,max,min,floor,cos,sin,hypot}=Math
 const NEAR=168 // beyond this models cast no shadow and take their light form
+const SKYLINE=2500 // what stands on the horizon stays there in every mode
 export const blank=()=>({root:new T.Group(),update(){}})
 
 export async function boardImage(){
@@ -142,16 +143,18 @@ export class Scenery{
     for(const s of this.sets)s.near.n=s.far.n=0
     const eye=camera.position,here=floor(d/CHUNK)
     const dir=camera.getWorldDirection(this.p),fx=dir.x,fz=dir.z
+    // The light mode takes the simple form sooner and ends each kind nearer.
+    const lean=!!view.lean,swap=lean?.75:1
     const write=(rows,skip)=>{
       for(let i=0;i<rows.length;i+=ROW){
         const set=this.sets[rows[i]]
         if(skip&&set.range<=900)continue
         const x=rows[i+1],y=rows[i+2],z=rows[i+3],dx=x-eye.x,dz=z-eye.z
         const r=hypot(dx,dz)
-        if(r>set.range+30)continue
+        if(r>(lean&&set.range<SKYLINE?set.range*.6:set.range)+30)continue
         // Shadows and reflections still need what is just behind.
         if(!around&&dx*fx+dz*fz<-(set.radius+64))continue
-        const m=r<set.swap&&r<NEAR?set.near:set.far
+        const m=r<set.swap*swap&&r<NEAR?set.near:set.far
         if(m.n>=m.instanceMatrix.count)this.grow(m)
         this.q.setFromEuler(this.e.set(0,-rows[i+4],0))
         this.m.compose(this.at.set(x,y,z),this.q,this.s.set(rows[i+5],rows[i+6],rows[i+7])).toArray(m.instanceMatrix.array,m.n*16)

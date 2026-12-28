@@ -98,7 +98,7 @@ export async function loadSottobosco(u){
     clipped=clip
     if(clip)survey.copy(view)
     let farthest=0
-    const factor=clamp(density,.68,1)
+    const factor=clamp(density,.68,1),shorten=nature.view?.lean?.6:1
     const center=Math.floor(at/CHUNK)
     const a=heading(at),fx=Math.sin(a),fz=-Math.cos(a)
     roadPoint(at,0,0,axis)
@@ -127,7 +127,7 @@ export async function loadSottobosco(u){
         // frequently. The 2.9 m pad covers lateral and forward travel.
         if(!all&&!clip&&dx*fx+dz*fz< -12.75)continue
         const seed=items[k+3]
-        const end=(distance[id]+(seed-.5)*3.2)*factor
+        const end=(distance[id]+(seed-.5)*3.2)*factor*shorten
         const range=end+2.92
         if(dx*dx+dz*dz>range*range)continue
         if(clip){

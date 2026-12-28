@@ -8,14 +8,15 @@ import {orbitCamera} from './orbit.js'
 import {impactView} from './incident.js'
 import {BarrierMeshes} from './rail-repair.js'
 import {LightRig,makeSky,common,surfaceFiles,fetchMaps,snapShadow} from './light.js'
-import {loadCockpit} from './cockpit.js'
+import {absentCockpit,loadCockpit} from './cockpit.js'
+import {linkLater} from './warmup.js'
 import {habitatData,Nature} from './nature.js'
 import {loadCrinale} from './crinale.js'
 import {loadLampGlass} from './lamp-glass.js'
 import {ondaData} from './onda.js'
 import {Riva} from './riva.js'
 import {readRiva} from './riva-records.js'
-import {profiles,renderPixelCap,screenScale,effectPlan,reflectionSchedule} from './fidelity.js'
+import {profiles,light,renderPixelCap,screenScale,effectPlan,reflectionSchedule} from './fidelity.js'
 import {reflectionBand} from './reflection-band.js'
 import {signage} from './signage.js'
 import {surfaceMaterials} from './surface.js'
@@ -132,6 +133,21 @@ export class Renderer {
     this.position=0
     this.lens=new PhotoLens()
   }
+  // The driver's view is the largest single file, and many never open it.
+  // Until it is here the camera on the bonnet stands in for it.
+  get camIndex(){return this.view4&&this.cockpit?.ready===false&&!this.car?.moto?2:this.chosenView}
+  set camIndex(v){this.chosenView=v;this.view4=v===4}
+  interior(){
+    if(this.cockpit?.ready!==false)return Promise.resolve(this.cockpit)
+    return this.cabinJob??=loadCockpit(this.u).then(async cockpit=>{
+      await linkLater(this,[cockpit.root,cockpit.sunMap?.scene])
+      cockpit.imperial=this.cockpit.imperial;cockpit.hands=this.cockpit.hands
+      this.scene.add(cockpit.root)
+      this.cockpit=cockpit
+      this.force=true
+      return cockpit
+    }).catch(error=>{this.cabinJob=null;throw error})
+  }
   async prepare(index=0,redraw,first={}){
     const start=this.first={id:0,look:factoryLook,style:0,...first}
     this.handheld=handheld(globalThis.matchMedia?.('(pointer:coarse)').matches,this.canvas.clientWidth,this.canvas.clientHeight)
@@ -168,11 +184,12 @@ export class Renderer {
     this.precipitation=new Rainfall(this.scene,this.u)
     this.crashes=new CrashFX(this.scene,this.u)
     this.u.crashLight={value:this.crashes.heat}
+    const cabin=start.interior===false?absentCockpit():loadCockpit(this.u)
     const [villages,bridges,basin,cockpit,tunnels,funivia,stella,forte,wings,porto,ivy,sprigs,cascade,observatory,timing,understory,relief,strata,bankBeds,crinale,lampGlass,coast]=await Promise.all((land?[
       // The landmarks of the mountain stay at home, and off the network.
-      blank(),blank(),blank(),loadCockpit(this.u),...Array.from({length:12},blank),null,null,null,blank(),loadLampGlass(this.u),null
+      blank(),blank(),blank(),cabin,...Array.from({length:12},blank),null,null,null,blank(),loadLampGlass(this.u),null
     ]:[
-      loadVillages(this.u,this.r,images),loadBridges(this.u,images),loadBasin(this.u),loadCockpit(this.u),
+      loadVillages(this.u,this.r,images),loadBridges(this.u,images),loadBasin(this.u),cabin,
       loadTunnels(this.u,images),loadFunivia(this.u),loadStella(this.u,images),loadForte(this.u,images),loadWings(this.u),loadPorto(this.u),loadIvy(this.u),loadSprigs(this.u,habitat),loadCascata(this.u),loadObservatory(this.u),loadTiming(this.u),loadSottobosco(this.u),falesiaData(),pietraData(),argineData(),loadCrinale(this.u),loadLampGlass(this.u),readRiva()
     ]).map(pending=>Promise.resolve(pending).then(result=>{notify();return result})))
     this.crinale=crinale
@@ -350,7 +367,7 @@ export class Renderer {
     const w=Math.max(2,Math.round(this.width*factor)),h=Math.max(2,Math.round(this.height*factor))
     this.camera.aspect=ratio
     this.camera.updateProjectionMatrix()
-    const reconstruct=this.reconstruct!==false&&this.adaptive&&this.view!==profiles[1]&&!exportPixels
+    const reconstruct=this.reconstruct!==false&&this.adaptive&&this.view!==profiles[1]&&this.view!==light&&!exportPixels
     const [outW,outH]=outputExtent(w,h,this.width,this.height,devicePixelRatio,reconstruct)
     if(this.canvas.width!==outW||this.canvas.height!==outH)this.r.setSize(outW,outH,false)
     this.mainTarget.setSize(w,h)
@@ -516,7 +533,7 @@ export class Renderer {
     const cutaway=!orbit&&!glance&&impactView(s)
     this.incident=!!cutaway
     if(cutaway)orbit=cutaway
-    const seated=orbit?.seat?orbit:null
+    const seated=orbit?.seat&&this.cockpit.ready!==false?orbit:null
     const inside=!!seated||this.camIndex===4&&!orbit&&!this.look.rear
     const pov=!!moto&&inside,driving=inside&&!moto
     cam.near=inside?.077:.222
@@ -699,8 +716,8 @@ export class Renderer {
     // Always refresh on cuts and every time the viewpoint changes abruptly.
     const reframe=this.force||this.prevView!==this.camIndex||!!orbit!==this.hadOrbit||
       this.look.cut||this.incident!==this.wasIncident||this.camIndex>=2&&this.look.enabled!==this.wasLooking
-    const skip=this.scale<.932&&!reframe&&!orbit&&time>0
-    const moving=this.adaptive&&skip&&this.scale<.842&&this.interleave!==false
+    const skip=(this.scale<.932||!!this.view.lean)&&!reframe&&!orbit&&time>0
+    const moving=this.adaptive&&skip&&(this.scale<.842||!!this.view.lean)&&this.interleave!==false
     const schedule=reflectionSchedule(this.frame,skip,moving,!!request,
       Math.abs(this.mirrorMark-d),Math.abs(s.yaw-this.mirrorYaw),Math.abs(this.probeMark-d),
       this.frame-this.roadFrame,this.frame-this.paintFrame)

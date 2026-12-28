@@ -1,4 +1,4 @@
-import {profiles,pixelBudget} from './fidelity.js'
+import {profiles,pixelBudget,viewAt,chosen,strain,TIRED} from './fidelity.js'
 import {showPlates} from './plates.js'
 import {warmDevice,loaderProgress} from './warmup.js'
 import {Journey} from './journey.js'
@@ -37,7 +37,7 @@ const loader=document.getElementById('load')
 const saveKey='rafsan-rider-1',formerKey='runo-drive-meghpahar-1'
 function settings(){
   const p={
-    sky:0,weather:0,layout:0,difficulty:0,camera:0,car:defaultVehicle,assist:0,gearbox:0,quality:0,dynamic:true,frameLimit:0,traffic:true,hands:true,imperial:false,vibration:false,cinematic:!matchMedia('(prefers-reduced-motion: reduce)').matches,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,
+    sky:0,weather:0,layout:0,difficulty:0,camera:0,car:defaultVehicle,assist:0,gearbox:0,quality:0,lite:0,dynamic:true,frameLimit:0,traffic:true,hands:true,imperial:false,vibration:false,cinematic:!matchMedia('(prefers-reduced-motion: reduce)').matches,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,
     steering:0,sensitivity:1,autogas:false,reach:1,controlSize:1,contrast:1,leftPedals:false,keys:{},medals:raceLevels.map(()=>0),
     muted:false,track:0,rival:0,sfx:.8,music:.38,fps:false,best:0,paints:lineup.map(c=>c.tint),designs:lineup.map(()=>designFor()),
     mods:lineup.map(()=>modsFor())
@@ -46,7 +46,7 @@ function settings(){
   let data
   try{data=JSON.parse(localStorage.getItem(saveKey)||localStorage.getItem(formerKey))}catch{}
   if(!data)return p
-  const caps={steering:2,sensitivity:2,reach:2,controlSize:2,contrast:2,layout:1,difficulty:raceLevels.length-1,sky:2,weather:3,car:lineup.length-1,assist:1,gearbox:1,camera:4,quality:profiles.length-1,frameLimit:2,rival:2,track:tracks.length-1}
+  const caps={steering:2,sensitivity:2,reach:2,controlSize:2,contrast:2,layout:1,difficulty:raceLevels.length-1,sky:2,weather:3,car:lineup.length-1,assist:1,gearbox:1,camera:4,quality:profiles.length-1,lite:2,frameLimit:2,rival:2,track:tracks.length-1}
   for(const key in p){
     const value=data[key]
     if(typeof value==='boolean'&&typeof p[key]==='boolean')p[key]=value
@@ -111,8 +111,8 @@ export class RunoDrive {
     report(0,'Opening the route')
     const game=this.game=new Renderer(canvas,v=>report(.54*v,v<.49?'Loading the landscape':'Preparing the road'))
     const id=this.prefs.car,mods=this.prefs.mods[id]
-    await Promise.all([game.prepare(this.prefs.quality,()=>{game.force=true;this.invalidate()},
-      {id,tint:this.prefs.paints[id],look:lookOf(id,mods),style:mods.wheels}),this.trial.prepare(this.prefs.best,staging)])
+    await Promise.all([game.prepare(chosen(this.prefs),()=>{game.force=true;this.invalidate()},
+      {id,tint:this.prefs.paints[id],look:lookOf(id,mods),style:mods.wheels,interior:this.prefs.camera===4&&!isBike(id)}),this.trial.prepare(this.prefs.best,staging)])
     this.hud.chart.attach(game)
     this.workTimer=new WorkTimer(game.r.getContext())
     const sample=this.audio.surfaceMaps(game.rig.u,game.r,game.funivia?.run)
@@ -145,6 +145,7 @@ export class RunoDrive {
       if(staging)this.installStudio()
     }
     if(!staging)requestAnimationFrame(this.frame)
+    if(!staging&&!game.handheld&&!navigator.connection?.saveData)setTimeout(()=>this.cabin(),6000)
     const checkpoint=()=>this.state.pair?this.party.checkpoint():this.journey.checkpoint(this.state,true)
     addEventListener('pagehide',checkpoint)
     addEventListener('resize',()=>{this.plan=null;this.quality();game.resize();this.invalidate()})
@@ -283,11 +284,11 @@ export class RunoDrive {
     this.invalidate()
   }
   quality(){
-    const g=this.game,q=this.prefs.quality
+    const g=this.game,q=chosen(this.prefs)
     const rate=frameRates[this.prefs.frameLimit]||60
     if(!this.plan||q!==this.plan.profile||rate!==this.plan.rate){
       g.images?.select(q)
-      this.plan=resolutionPlan(profiles[q],g.canvas.clientWidth,g.canvas.clientHeight,devicePixelRatio,rate)
+      this.plan=resolutionPlan(viewAt(q),g.canvas.clientWidth,g.canvas.clientHeight,devicePixelRatio,rate)
       Object.assign(this.plan,{profile:q,rate})
       this.autoScale=this.plan.initial
       this.cooldown=0
@@ -307,6 +308,7 @@ export class RunoDrive {
     climate(s,light.weather,s.d)
     g.rig.style=style
     g.camIndex=p.camera;g.motion=p.motion
+    if(p.camera===4&&!isBike(s.carId))this.cabin()
     if(s.pair||!p.cinematic||this.reducedMotion.matches)s.incident=null
     g.cockpit.imperial=!!p.imperial
     g.cockpit.hands=p.hands
@@ -323,6 +325,12 @@ export class RunoDrive {
     this.hud.nextMap=0
     this.save()
     this.invalidate()
+  }
+  // Fetch the driver's view when it is about to be used, or in a quiet
+  // moment on a computer.
+  cabin(){
+    if(this.game.cockpit?.ready!==false)return
+    this.game.interior().then(()=>this.applyPrefs()).catch(()=>{})
   }
   async fullscreen(){
     try{
@@ -394,6 +402,7 @@ export class RunoDrive {
     if(name==='camera'){
       if(s.wrecked&&s.incident){s.incident=null;this.invalidate();return}
       p.camera=(p.camera+1)%5
+      if(!isBike(s.carId))this.cabin()
       this.applyPrefs()
     }
     if(name==='next'){
@@ -449,6 +458,17 @@ export class RunoDrive {
       this.menu.show('finish')
     }
   }
+  // A phone that cannot hold the road at the smallest picture gets the light
+  // world. The choice is saved, and Settings can turn it off again.
+  ease(target){
+    this.tired=strain(this.tired??0,this.fps,target,this.autoScale,this.plan.floor)
+    if(this.tired<TIRED)return
+    this.tired=0
+    this.prefs.lite=1
+    this.quality()
+    this.save()
+    this.hud.toast('হালকা মোড চালু হলো, গেম এখন মসৃণ চলবে',3.4)
+  }
   measure(now,dt){
     const f=this.stats
     const target=frameRates[this.prefs.frameLimit]||60
@@ -471,6 +491,7 @@ export class RunoDrive {
         this.autoScale=next
         this.quality()
       }
+      if(!this.prefs.lite&&!this.prefs.quality)this.ease(target)
     }
     this.resetStats()
   }

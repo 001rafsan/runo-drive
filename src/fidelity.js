@@ -16,14 +16,28 @@ export const profiles=Object.freeze([
   preset('X-High', 1.067,5120000, .763,  384,1.14, 3072,  1.18,  1250,625,1082,102,31.0,282,  1.58),
   preset('Ultra',  1.17, 6720000, .875,  512,1.28, 3840,  1.38,  1410,709,1235,126,37.5,336,  1.83)
 ])
+// For phones and laptops that cannot hold Low: the same world with a nearer
+// horizon, fewer plants away from the road and smaller light maps. It is a
+// switch of its own, below the five presets.
+export const LIGHT=-1
+export const light=Object.freeze({...preset('Light',1,900000,.25,128,.5,1024,.45,640,390,330,25,6.4,70,.5),lean:true})
+// Which budget the settings ask for. Light: 0 leaves it to the game, 1 on, 2 off.
+export const chosen=prefs=>prefs.lite===1?LIGHT:prefs.quality
+// Auto has already given up every pixel it may and the road still stutters:
+// count such stretches. Four in a row are the machine, not a busy corner.
+export function strain(count,fps,target,scale,floor){
+  return scale<=floor+.001&&fps>0&&fps<target*.62?count+1:0
+}
+export const TIRED=4
+export const viewAt=index=>index===LIGHT?light:profiles[index]||profiles[0]
 export const qualityNames=profiles.map(q=>q.label)
 export function pixelBudget(index,adaptive,parked,dynamic=index===0){
-  const view=profiles[index]||profiles[0]
+  const view=viewAt(index)
   const ceiling=view.scale||1
   const driving=dynamic&&!parked
   const scale=driving?Math.min(ceiling,adaptive):ceiling
   let mirrorScale=view.mirror||(scale>.93?.463:.354)
-  if(parked&&index!==1)mirrorScale=Math.max(mirrorScale,.712)
+  if(parked&&index!==1&&index!==LIGHT)mirrorScale=Math.max(mirrorScale,.712)
   // A wet road only samples the low frequencies of the reflection.
   // Scale this pass separately while protecting the finest preset at rest.
   if(driving&&scale<1)mirrorScale=Math.min(mirrorScale,.219+scale*.363)
@@ -34,6 +48,7 @@ export function pixelBudget(index,adaptive,parked,dynamic=index===0){
 export function renderPixelCap(view,handheld){
   if(handheld&&view===profiles[0])return 1280000
   if(handheld&&view===profiles[1])return 960000
+  if(handheld&&view===light)return 600000
   return view.pixels
 }
 

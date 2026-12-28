@@ -4,8 +4,10 @@ import {asset} from './asset.js'
 // Half-size base mip on handhelds. These are distant panoramas and the
 // architecture atlases, all addressed in continuous UV coordinates.
 // Leave road markings, near foliage, signage, paint and instruments alone.
-const compact=new Set(['luce.webp','tramonto.webp','aretes.webp','treeline.webp',
-  'villages.webp','stella.webp','bridges.webp','forte.webp','tunnels.webp'])
+// The number is the width of the reduced file in surface/half, made by
+// art/lands/half.py: a phone downloads what it shows, a third of the bytes.
+const compact=new Map([['luce.webp',3072],['tramonto.webp',3072],['aretes.webp',4096],['treeline.webp',1024],
+  ['villages.webp',1536],['stella.webp',1024],['bridges.webp',768],['forte.webp',768],['tunnels.webp',1024]])
 
 export function handheld(coarse,width,height){
   return !!coarse&&Math.min(width,height)>0&&Math.min(width,height)<=960
@@ -38,6 +40,11 @@ export class SurfaceImages {
     this.items=[]
   }
   async sample(file,small){
+    // Phones fetch the pictures below at the size they are shown in.
+    if(small&&compact.has(file)&&this.maxSide>=4096)try{
+      const image=await this.source.loadAsync(path('half/'+file))
+      if(image.width===compact.get(file))return {image,flipY:true}
+    }catch{}
     const original=await this.source.loadAsync(path(file))
     const {width:w,height:h}=original
     const [x,y]=mipSize(file,w,h,small,this.maxSide)

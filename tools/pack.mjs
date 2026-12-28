@@ -15,6 +15,7 @@ await writeFile(join(dist,'index.html'),html.replace('</head>',()=>'  '+markup.j
 for(const f of ['LICENSE-STRADA.txt','THREE-LICENSE.txt','QR-LICENSE.txt'])if(existsSync(join(root,f)))await copyFile(join(root,f),join(dist,f))
 // the service worker keeps these files for good: a new set of them gets a new shelf
 const sum=createHash('sha256')
-for(const dir of ['models','surface','plates'])for(const name of (await readdir(join(dist,dir))).sort())sum.update(name).update(await readFile(join(dist,dir,name)))
+for(const dir of ['models','surface','surface/half','plates'])for(const entry of (await readdir(join(dist,dir),{withFileTypes:true})).filter(e=>e.isFile()).sort((a,b)=>a.name<b.name?-1:1))
+  sum.update(entry.name).update(await readFile(join(dist,dir,entry.name)))
 const worker=await readFile(join(dist,'sw.js'),'utf8')
 await writeFile(join(dist,'sw.js'),worker.replace("'runo-drive-v2'","'runo-drive-"+sum.digest('hex').slice(0,12)+"'"))

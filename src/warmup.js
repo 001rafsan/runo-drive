@@ -141,6 +141,27 @@ export async function warmDevice(g,progress,interior=false){
   await Promise.all([...Array.from({length:lanes},compile),upload()])
   trace?.('warmed')
 }
+// Prepare something that arrives while the game is running: a few programs
+// and pictures at a time, on a driver that links in the background.
+export async function linkLater(g,roots){
+  const r=g.r
+  if(!r.compileAsync)return
+  const items=gatherPrograms(roots.filter(Boolean)),textures=new Set()
+  for(const item of items)for(const entry of Object.values(item.material.uniforms??{})){
+    const t=entry?.value
+    if(t?.isTexture&&t.version>0&&t.image&&!t.isRenderTargetTexture&&!t.isDepthTexture&&!t.isCubeTexture)textures.add(t)
+  }
+  for(const t of textures){await tick();r.initTexture(t)}
+  for(const item of items){
+    const group=new T.Group(),back=r.getRenderTarget()
+    group.children=[item]
+    let task
+    try{r.setRenderTarget(g.mainTarget);task=r.compileAsync(group,g.camera,g.scene)}
+    finally{r.setRenderTarget(back)}
+    await task
+    await tick()
+  }
+}
 export function loaderProgress(root,label,offline){
   const start=offline?.21:.03
   let value=start
